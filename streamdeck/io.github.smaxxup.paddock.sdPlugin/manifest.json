@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "io.github.smaxxup.paddock",
+  "Name": "Paddock",
+  "Version": "0.2.0.0",
+  "Author": "Paddock",
+  "Description": "Paddocks ein- und ausblenden, Profile wechseln, Suche öffnen und Widget-Werte live auf den Tasten anzeigen.",
+  "URL": "https://github.com/smaxxup/Paddock",
+  "Category": "Paddock",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "Nodejs": { "Version": "20" },
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Actions": [
+    {
+      "UUID": "io.github.smaxxup.paddock.toggle",
+      "Name": "Paddocks ein/aus",
+      "Tooltip": "Blendet alle Paddocks aus oder ein.",
+      "Icon": "imgs/action-toggle",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/key-toggle", "ShowTitle": true }]
+    },
+    {
+      "UUID": "io.github.smaxxup.paddock.search",
+      "Name": "Suche",
+      "Tooltip": "Öffnet die Paddock-Suche.",
+      "Icon": "imgs/action-search",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/key-search" }]
+    },
+    {
+      "UUID": "io.github.smaxxup.paddock.profile",
+      "Name": "Profil wechseln",
+      "Tooltip": "Schaltet auf ein Profil um; die Taste leuchtet, solange es aktiv ist.",
+      "Icon": "imgs/action-profile",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/key-profile" }]
+    },
+    {
+      "UUID": "io.github.smaxxup.paddock.collapse",
+      "Name": "Paddock ein-/ausklappen",
+      "Tooltip": "Klappt ein bestimmtes Paddock ein oder aus.",
+      "Icon": "imgs/action-collapse",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/key-collapse" }]
+    },
+    {
+      "UUID": "io.github.smaxxup.paddock.value",
+      "Name": "Widget-Wert",
+      "Tooltip": "Zeigt einen Wert aus einem Widget live an, z. B. CPU, Druckfortschritt oder Serverstatus.",
+      "Icon": "imgs/action-value",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/key-value" }]
+    }
+  ]
+}

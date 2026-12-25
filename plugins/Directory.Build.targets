@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- tools/build-plugins.ps1 passes PluginsDir: put exactly what the plugin needs into <PluginsDir>/<id>. -->
+  <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(PluginsDir)' != ''">
+    <ItemGroup>
+      <_PluginFile Include="$(MSBuildProjectDirectory)\plugin.json;$(TargetPath);$(ProjectDepsFilePath)" />
+      <_PluginFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginFile)" DestinationFolder="$(PluginsDir)\$(PluginId)" />
+  </Target>
+
+</Project>

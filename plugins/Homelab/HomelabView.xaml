@@ -1,0 +1,50 @@
+<UserControl x:Class="Paddock.Widgets.HomelabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:Paddock.Widgets"
+             TextElement.Foreground="{Binding DataContext.Foreground, RelativeSource={RelativeSource AncestorType=Window}}">
+    <UserControl.Resources>
+        <infra:BoolToVisibilityConverter x:Key="Visible" />
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,6,10,8">
+        <StackPanel>
+            <Grid Visibility="{Binding ShowStats, Converter={StaticResource Visible}}" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <TextBlock Text="CPU" Opacity="0.65" Margin="0,0,12,2" />
+                <TextBlock Grid.Column="1" Text="{Binding Cpu}" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Text="RAM" Opacity="0.65" Margin="0,0,12,0" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Ram}" FontWeight="SemiBold" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Targets}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,3" ToolTip="{Binding Target.Address}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="9" Height="9" Fill="{Binding Dot}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding Detail}" Opacity="0.7" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="140" ToolTip="{Binding Detail}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Visibility="{Binding HasNotes, Converter={StaticResource Visible}}" Margin="0,8,0,0" Padding="8,6"
+                    Background="#18FFFFFF" CornerRadius="6">
+                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

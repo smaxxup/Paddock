@@ -1,0 +1,15 @@
+{
+  "id": "games",
+  "name": "Games",
+  "description": "Installed games from Steam, Epic and GOG – double-click to start.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Games.dll",
+  "translations": {
+    "de": {
+      "name": "Spiele",
+      "description": "Installierte Spiele aus Steam, Epic und GOG – Doppelklick startet."
+    }
+  }
+}

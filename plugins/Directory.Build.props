@@ -1,0 +1,24 @@
+<Project>
+
+  <!-- Paddock's own widget plugins. They use the public plugin API only, like any other plugin (docs/plugins.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Paddock.Widgets</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\GlobalUsings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\src\Shared\L.cs" />
+    <!-- Paddock provides its own copy at runtime. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Paddock.Plugins.Abstractions\Paddock.Plugins.Abstractions.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,14 @@
+{
+  "id": "homeassistant",
+  "name": "Home Assistant",
+  "description": "Live sensor values; control lights, switches and scenes with a click.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.HomeAssistant.dll",
+  "translations": {
+    "de": {
+      "description": "Sensoren live anzeigen, Lichter, Schalter und Szenen per Klick bedienen."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- WPF + WinForms both define Application, MessageBox, ...; keep usings explicit. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn by tools/make-icon.ps1; also used for the tray icon and all windows. -->
+    <ApplicationIcon>Assets\Paddock.ico</ApplicationIcon>
+    <AssemblyName>Paddock</AssemblyName>
+    <RootNamespace>Paddock.App</RootNamespace>
+    <Version>0.8.0</Version>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Paddock.Core\Paddock.Core.csproj" />
+    <ProjectReference Include="..\Paddock.Plugins.Abstractions\Paddock.Plugins.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" />
+    <EmbeddedResource Include="Assets\Paddock.ico" LogicalName="Paddock.ico" />
+  </ItemGroup>
+
+</Project>

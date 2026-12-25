@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The update check compares the release tag with the version built into Paddock.exe. If they differed, every
+      # installation of this release would keep announcing an update, so stop before anything is published.
+      - name: Check that the tag matches the version
+        shell: pwsh
+        run: |
+          $project = 'src/Paddock.App/Paddock.App.csproj'
+          $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:GITHUB_REF_NAME -cne "v$version") {
+            Write-Host "::error file=${project}::Tag $($env:GITHUB_REF_NAME) does not match version $version (expected tag: v$version). Correct <Version> or the tag."
+            exit 1
+          }
+          Write-Host "Version $version matches the tag."
+
+      # Also before anything is published: stops if CHANGELOG.md has no section for this version.
+      - name: Release notes from the changelog
+        shell: pwsh
+        run: ./tools/release-notes.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -OutFile release-notes.md
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Unit tests
+        run: dotnet test tests/Paddock.Core.Tests -c Release
+
+      - name: Publish (self-contained single file)
+        run: dotnet publish src/Paddock.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o publish
+
+      - name: Build the widget plugins
+        shell: pwsh
+        run: ./tools/build-plugins.ps1 -OutDir publish/plugins -ZipDir plugin-packages
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $zip = "Paddock-$($env:GITHUB_REF_NAME)-win-x64.zip"
+          Get-ChildItem publish -Include *.pdb, *.xml -Recurse | Remove-Item   # debug symbols, API docs
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md publish/
+          ./tools/pack-streamdeck.ps1 -OutDir "publish/Stream Deck"
+          $plugin = Get-ChildItem "publish/Stream Deck/*.streamDeckPlugin" | Select-Object -First 1
+          Copy-Item $plugin.FullName .
+          "PLUGIN=$($plugin.Name)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+          "ZIP=$zip" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ghArgs = @($env:GITHUB_REF_NAME, $env:ZIP, "$($env:ZIP).sha256", $env:PLUGIN) + (Get-ChildItem plugin-packages/*.zip).FullName + @('--title', "Paddock $($env:GITHUB_REF_NAME)", '--notes-file', 'release-notes.md')
+          if ($env:GITHUB_REF_NAME -match '-') { $ghArgs += '--prerelease' }   # e.g. v0.2.0-beta.1
+          gh release create @ghArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Common settings: ..\Directory.Build.props -->
+  <PropertyGroup>
+    <PluginId>games</PluginId>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,52 @@
+<Window x:Class="Paddock.App.Rules.RulePreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Paddock"
+        Title="{l:T 'Regeln – Vorschau', 'Rules – preview'}" Width="900" Height="560" MinWidth="600" MinHeight="360"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock TextWrapping="Wrap">
+            <Run Text="{l:T 'Sortierregeln (', 'Sorting rules ('}" /><Run FontWeight="SemiBold">AssignToPaddock</Run><Run
+                 Text="{l:T ') wirken sofort und verschieben keine Dateien. Aufräumregeln (', ') take effect immediately and move no files. Cleanup rules ('}" /><Run
+                 FontWeight="SemiBold">MoveToFolder</Run><Run
+                 Text="{l:T ') verschieben echte Dateien – sie laufen nur, wenn du sie hier bestätigst, oder automatisch, wenn in der Regel &quot;autoApply&quot; gesetzt ist.', ') move real files – they only run when you confirm them here, or automatically if the rule has &quot;autoApply&quot; set.'}" />
+        </TextBlock>
+
+        <ItemsControl Grid.Row="1" x:Name="RuleSummary" Margin="0,10,0,10">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Margin="0,1">
+                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text="{Binding Summary, Mode=OneWay}" Foreground="Gray" />
+                    </TextBlock>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <DataGrid Grid.Row="2" x:Name="Moves" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
+                  SelectionMode="Extended">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="{l:T 'Ausführen', 'Run'}" Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+                <DataGridTextColumn Header="{l:T 'Regel', 'Rule'}" Binding="{Binding RuleName}" IsReadOnly="True" Width="160" />
+                <DataGridTextColumn Header="{l:T 'Element', 'Item'}" Binding="{Binding Source}" IsReadOnly="True" Width="*" />
+                <DataGridTextColumn Header="{l:T 'Ziel', 'Target'}" Binding="{Binding Destination}" IsReadOnly="True" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <Button x:Name="OpenConfig" Content="{l:T 'Regeln in config.json bearbeiten', 'Edit rules in config.json'}" DockPanel.Dock="Left" Padding="10,3" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <TextBlock x:Name="Status" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="Gray" />
+                <Button x:Name="Apply" Content="{l:T 'Ausgewählte verschieben', 'Move selected'}" MinWidth="170" Margin="0,0,8,0" Padding="10,3" />
+                <Button Content="{l:T 'Schließen', 'Close'}" IsCancel="True" MinWidth="90" Padding="10,3" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

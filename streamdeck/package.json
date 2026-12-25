@@ -1,0 +1,16 @@
+{
+  "name": "paddock-streamdeck",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Stream Deck plugin for Paddock: show/hide paddocks, switch profiles, open search, live widget values.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

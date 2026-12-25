@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>Paddock</title>
+  <link rel="stylesheet" href="inspector.css" />
+</head>
+<body>
+  <div id="offline" class="hint warn" hidden>
+    Paddock läuft gerade nicht. Starte Paddock, dann erscheinen hier deine Profile, Paddocks und Werte.
+  </div>
+
+  <div class="row" data-for="profile">
+    <label for="profile">Profil</label>
+    <select id="profile"></select>
+  </div>
+
+  <div class="row" data-for="collapse">
+    <label for="paddock">Paddock</label>
+    <select id="paddock"></select>
+  </div>
+  <p class="hint" data-for="collapse">Ein Tastendruck klappt das Paddock ein oder aus.</p>
+
+  <div class="row" data-for="value">
+    <label for="value">Wert</label>
+    <select id="value"></select>
+  </div>
+  <p class="hint" data-for="value">Zeigt einen Wert aus einem Widget-Paddock (JSON-Daten, Homelab, Bambu Lab, Home Assistant) live auf der Taste.</p>
+
+  <p class="hint" data-for="toggle">Blendet alle Paddocks aus oder ein (wie Strg+Alt+H). Die Taste zeigt, ob sie gerade sichtbar sind.</p>
+  <p class="hint" data-for="search">Öffnet die Paddock-Suche (wie Strg+Alt+F).</p>
+
+  <script src="inspector.js"></script>
+</body>
+</html>

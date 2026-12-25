@@ -1,0 +1,15 @@
+{
+  "id": "calendar",
+  "name": "Calendar",
+  "description": "Upcoming events from ICS calendars (Outlook, Google, Nextcloud) with a “Join” button for online meetings.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Calendar.dll",
+  "translations": {
+    "de": {
+      "name": "Kalender",
+      "description": "Nächste Termine aus ICS-Kalendern (Outlook, Google, Nextcloud) mit „Beitreten“ für Online-Meetings."
+    }
+  }
+}

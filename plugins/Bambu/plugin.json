@@ -1,0 +1,14 @@
+{
+  "id": "bambu",
+  "name": "Bambu Lab",
+  "description": "Print status of a Bambu Lab printer on your home network: progress, time left, temperatures, AMS.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Bambu.dll",
+  "translations": {
+    "de": {
+      "description": "Druckstatus eines Bambu-Lab-Druckers im Heimnetz: Fortschritt, Restzeit, Temperaturen, AMS."
+    }
+  }
+}

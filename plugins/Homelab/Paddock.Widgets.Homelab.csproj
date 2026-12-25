@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Common settings: ..\Directory.Build.props -->
+  <PropertyGroup>
+    <PluginId>homelab</PluginId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Shared\TExtension.cs" />
+  </ItemGroup>
+
+</Project>

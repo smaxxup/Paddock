@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/plugins/">
+    <Project Path="plugins/Bambu/Paddock.Widgets.Bambu.csproj" />
+    <Project Path="plugins/Calendar/Paddock.Widgets.Calendar.csproj" />
+    <Project Path="plugins/Games/Paddock.Widgets.Games.csproj" />
+    <Project Path="plugins/HomeAssistant/Paddock.Widgets.HomeAssistant.csproj" />
+    <Project Path="plugins/Homelab/Paddock.Widgets.Homelab.csproj" />
+    <Project Path="plugins/JsonData/Paddock.Widgets.JsonData.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Paddock.SamplePlugin/Paddock.SamplePlugin.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Paddock.App/Paddock.App.csproj" />
+    <Project Path="src/Paddock.Core/Paddock.Core.csproj" />
+    <Project Path="src/Paddock.Plugins.Abstractions/Paddock.Plugins.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Paddock.Core.Tests/Paddock.Core.Tests.csproj" />
+  </Folder>
+</Solution>

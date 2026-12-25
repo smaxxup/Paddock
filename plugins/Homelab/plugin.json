@@ -1,0 +1,14 @@
+{
+  "id": "homelab",
+  "name": "Homelab",
+  "description": "Reachability of servers (ping/HTTP/TCP), CPU/RAM and notes.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Homelab.dll",
+  "translations": {
+    "de": {
+      "description": "Erreichbarkeit von Servern (Ping/HTTP/TCP), CPU/RAM und Notizen."
+    }
+  }
+}

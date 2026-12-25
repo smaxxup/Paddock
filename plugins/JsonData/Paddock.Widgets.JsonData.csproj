@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Common settings: ..\Directory.Build.props -->
+  <PropertyGroup>
+    <PluginId>json</PluginId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\NetworkSafety.cs" />
+  </ItemGroup>
+
+</Project>

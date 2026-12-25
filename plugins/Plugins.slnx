@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Bambu/Paddock.Widgets.Bambu.csproj" />
+  <Project Path="Calendar/Paddock.Widgets.Calendar.csproj" />
+  <Project Path="Games/Paddock.Widgets.Games.csproj" />
+  <Project Path="HomeAssistant/Paddock.Widgets.HomeAssistant.csproj" />
+  <Project Path="Homelab/Paddock.Widgets.Homelab.csproj" />
+  <Project Path="JsonData/Paddock.Widgets.JsonData.csproj" />
+</Solution>

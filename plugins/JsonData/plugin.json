@@ -1,0 +1,15 @@
+{
+  "id": "json",
+  "name": "JSON data",
+  "description": "Values from any JSON API (Proxmox, Uptime Kuma, Glances, …) – without code.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.JsonData.dll",
+  "translations": {
+    "de": {
+      "name": "JSON-Daten",
+      "description": "Werte aus einer beliebigen JSON-Schnittstelle (Proxmox, Uptime Kuma, Glances, …) – ohne Code."
+    }
+  }
+}
