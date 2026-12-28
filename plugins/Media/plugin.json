@@ -1,0 +1,15 @@
+{
+  "id": "media",
+  "name": "Media control",
+  "description": "What is playing on this PC, with cover, previous, play/pause and next.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Media.dll",
+  "translations": {
+    "de": {
+      "name": "Mediensteuerung",
+      "description": "Was auf diesem PC läuft, mit Cover, Zurück, Wiedergabe/Pause und Weiter."
+    }
+  }
+}

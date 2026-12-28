@@ -6,6 +6,9 @@
     <Project Path="plugins/HomeAssistant/Paddock.Widgets.HomeAssistant.csproj" />
     <Project Path="plugins/Homelab/Paddock.Widgets.Homelab.csproj" />
     <Project Path="plugins/JsonData/Paddock.Widgets.JsonData.csproj" />
+    <Project Path="plugins/Media/Paddock.Widgets.Media.csproj" />
+    <Project Path="plugins/Script/Paddock.Widgets.Script.csproj" />
+    <Project Path="plugins/SystemUsage/Paddock.Widgets.SystemUsage.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Paddock.SamplePlugin/Paddock.SamplePlugin.csproj" />

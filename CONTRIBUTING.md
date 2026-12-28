@@ -55,7 +55,8 @@ Please keep these in mind; pull requests that break them will not be merged.
 - Comments explain *why*, not *what*.
 - Keep P/Invoke declarations in `Interop/Native.cs` (or next to the single caller if very specific).
 - Config changes: add properties with sensible defaults; if the meaning of existing data changes, bump
-  `AppConfig.CurrentSchemaVersion` and add a migration in `ConfigStore.Migrate` plus a test.
+  `AppConfig.CurrentSchemaVersion` and add a migration in `ConfigStore.Migrate` plus a test. New enum values need a new schema
+  version, too: older versions cannot read them and would take the file for damaged.
 - Update the docs (`docs/configuration.md`, user guides) when you add or change settings or interactions.
 - UI texts and log messages exist in German and English, side by side: `L.T("Einstellungen", "Settings")` in C#,
   `{l:T 'Einstellungen', 'Settings'}` in XAML. Always add both, keep them short, and do not store them in `static` fields

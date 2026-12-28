@@ -180,7 +180,7 @@ a click opens the download page. Nothing is downloaded automatically.
 | *Hotkeys* | Search and hide/show – click the field and press the combination; Delete removes it |
 | *Gaming mode* | Detect fullscreen, hide paddocks, pause widgets |
 | *Plugins* | Switch widget plugins on and off, install and remove them, see [section 15](#15-widgets-profiles-and-gaming-mode) |
-| *Advanced* | Desktop attach mode, number of backups, cleanup interval, config file and data folder |
+| *Advanced* | Desktop attach mode, number of backups, cleanup interval, config file and data folder, log for troubleshooting |
 
 ## 8. The paddock menu
 
@@ -326,7 +326,10 @@ You do not have to do anything – just arrange the paddocks once in each setup.
 | Widget | Shows |
 |---|---|
 | Homelab | Whether your devices and servers are reachable, CPU/RAM, notes |
+| System usage | How busy the processor, memory and graphics card of this PC are, with history |
 | JSON data | Values from web services such as Proxmox, Uptime Kuma, Pi-hole |
+| Script | Output of your own script, e.g. in PowerShell or Python |
+| Media control | What is playing, with cover and buttons for previous, play/pause and next |
 | Home Assistant | Live sensors; lights, switches and scenes with a click |
 | Bambu Lab | Printer status in your home network: progress, remaining time, temperatures, AMS |
 | Games | Your installed Steam / Epic / GOG games; double-click to play |
@@ -357,6 +360,9 @@ Paddock saves every change automatically and keeps the **last 20 versions** as b
   so you can always go back.
 - If the configuration file ever gets damaged, Paddock automatically loads the newest intact backup and tells you.
   The damaged file is kept as `.broken`.
+- If you start an older Paddock after a newer one, it cannot read the settings. It says so, quits and changes nothing. Start the
+  newer version.
+- If an older version once set intact settings aside as damaged, Paddock offers once to restore them.
 - **Switching from another desktop organizer:** tray → *Backup* → *Import from another organizer …*. If Paddock knows the
   format, it reads the current layout (or a backup file you pick) and lists all boxes to choose from. Titles, positions,
   sizes, folder views and which icon sits in which box are taken over, in the same order. Flat boxes get a little
@@ -396,8 +402,9 @@ Another program already uses it. Paddock shows a notification at start. Pick ano
 *Settings …* → *Hotkeys*.
 
 **Paddocks appear above my windows or vanish with Win+D.**
-Please report this (see below). As a workaround set `"attachMode": "BottomMost"` in the settings section of the
-configuration.
+Please report this (see below). It helps a lot to switch on tray → *Settings …* → *Advanced* → *Log the window order* first and to
+wait until it happens again; the log then shows what moved the paddocks (window classes, no window titles). As a workaround set
+`"attachMode": "BottomMost"` in the settings section of the configuration.
 
 **Nothing happens when I start Paddock.**
 Paddock is probably already running – look for its icon in the notification area (also behind the ^ arrow). Only one

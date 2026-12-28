@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Common settings: ..\Directory.Build.props -->
+  <PropertyGroup>
+    <PluginId>system-usage</PluginId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\LevelBar.cs" />
+  </ItemGroup>
+
+</Project>

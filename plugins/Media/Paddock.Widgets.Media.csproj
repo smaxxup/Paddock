@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Common settings: ..\Directory.Build.props -->
+  <PropertyGroup>
+    <PluginId>media</PluginId>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- CS8xxx: the generated code is not clean about null. CA1416: MediaPlugin checks the Windows version before it uses the API. -->
+    <NoWarn>$(NoWarn);CS8600;CS8603;CS8604;CS8625;CS8765;CS8769;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\LevelBar.cs" />
+  </ItemGroup>
+
+  <!--
+    Windows' media session API. A Windows-specific target framework would add the projection of the whole Windows API
+    (24 MB); this generates only the few types needed here, so the plugin stays at about 1 MB. The metadata comes from a
+    package, so no Windows SDK has to be installed.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.17763.1000" ExcludeAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+  <PropertyGroup>
+    <CsWinRTWindowsMetadata>$(PkgMicrosoft_Windows_SDK_Contracts)\ref\netstandard2.0</CsWinRTWindowsMetadata>
+    <CsWinRTIncludes>Windows.Media.Control;Windows.Media.MediaPlaybackType;Windows.Media.MediaPlaybackAutoRepeatMode;Windows.Foundation;Windows.Storage.Streams</CsWinRTIncludes>
+    <CsWinRTExcludes>Windows.Foundation.Diagnostics;Windows.Storage.Streams.File;Windows.Storage.Streams.IFile;Windows.Storage.Streams.RandomAccessStream;Windows.Storage.Streams.IRandomAccessStreamStatics;Windows.Storage.Streams.IRandomAccessStreamReferenceStatics</CsWinRTExcludes>
+  </PropertyGroup>
+
+</Project>

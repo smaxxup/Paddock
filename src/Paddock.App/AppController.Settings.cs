@@ -55,6 +55,7 @@ internal sealed partial class AppController
         if (autostart != Autostart.IsEnabled) Autostart.Set(autostart);
         if (before.HideDesktopIcons != after.HideDesktopIcons) ApplyIconHiding();
         ApplyGestureSettings();
+        ApplyWindowOrderLog();
         if (!before.Plugins.OrderBy(p => p.Key).SequenceEqual(after.Plugins.OrderBy(p => p.Key))) RefreshPlugins();
         if (before.Language != after.Language)
         {

@@ -9,6 +9,7 @@ public partial class App : Application
 {
     private Mutex? _singleInstance;
     private AppController? _controller;
+    private string? _farewell;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -39,6 +40,7 @@ public partial class App : Application
         };
 
         _controller = new AppController(options);
+        _controller.NewerConfigFound += ex => EndForNewerConfig(ex, options);
         try
         {
             _controller.Start();
@@ -49,6 +51,7 @@ public partial class App : Application
                 timer.Start();
             }
         }
+        catch (NewerConfigException ex) { EndForNewerConfig(ex, options); }
         catch (Exception ex)
         {
             Log.Error(L.T("Start fehlgeschlagen", "Startup failed"), ex);
@@ -58,6 +61,17 @@ public partial class App : Application
                 "Paddock", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    /// <summary>The configuration belongs to a newer Paddock: end without touching it.</summary>
+    private void EndForNewerConfig(NewerConfigException ex, StartupOptions options)
+    {
+        Log.Warn(L.T($"{ex.Message} Paddock beendet sich, die Datei bleibt unverändert.", $"{ex.Message} Paddock quits and leaves the file as it is."));
+        if (options.RenderTestDirectory is null)
+            _farewell = L.T(
+                $"Die Einstellungen wurden mit einer neueren Paddock-Version gespeichert. Diese ältere Version kann sie nicht lesen und beendet sich. Es wurde nichts verändert.\n\nBitte die neuere Version starten. Diese hier ({typeof(App).Assembly.GetName().Version?.ToString(3)}) liegt unter:\n{Environment.ProcessPath}",
+                $"The settings were saved by a newer version of Paddock. This older version cannot read them and quits. Nothing was changed.\n\nPlease start the newer version. This one ({typeof(App).Assembly.GetName().Version?.ToString(3)}) is located at:\n{Environment.ProcessPath}");
+        Shutdown(1);
     }
 
     private static string StableHash(string text) => Convert.ToHexString(
@@ -74,6 +88,8 @@ public partial class App : Application
     {
         _controller?.Dispose();
         _singleInstance?.Dispose();
+        // Last, so that the newer Paddock can already be started while the message is open.
+        if (_farewell is not null) MessageBox.Show(_farewell, "Paddock", MessageBoxButton.OK, MessageBoxImage.Information);
         base.OnExit(e);
     }
 
@@ -102,8 +118,9 @@ public partial class App : Application
                 case "--render-test" when i + 1 < args.Length: renderTest = Path.GetFullPath(args[++i]); break;
             }
         }
+        var ownDataFolder = dir is not null || portable;
         dir ??= portable ? Path.Combine(AppContext.BaseDirectory, "data") : ConfigStore.DefaultDirectory;
         Directory.CreateDirectory(dir);
-        return new StartupOptions(dir, keepIcons, renderTest, renderDelay, desktop, downloads, waitForDesktop, language);
+        return new StartupOptions(dir, keepIcons, renderTest, renderDelay, desktop, downloads, waitForDesktop, language, ownDataFolder);
     }
 }

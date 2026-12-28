@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+### Added
+
+- *Script* widget: runs your own PowerShell, Python or other script periodically and shows what it prints, as lines with status
+  colours and bars or as text. The settings dialog can choose and try a script.
+- *Media control* widget: what is playing on this PC, with cover, time bar, previous, play/pause and next.
+- *System usage* widget: how busy processor, memory and graphics card of this PC are, with bars and history. Works with graphics
+  cards of any vendor; each value can be switched off, e.g. for one paddock per value.
+- If an older version has set an intact configuration aside as `.broken`, Paddock offers once to restore it. The current state
+  is backed up first; if you decline, the file stays available under *Backup → Restore backup …*.
+- *Settings … → Advanced → Log the window order* (`logWindowOrder`, off by default) for tracking down paddocks that still end up in
+  front of open windows. Logs window classes, never window titles.
+
+### Fixed
+
+- Paddocks were lost after a restart if *Start with Windows* still started an older Paddock from another folder. At startup,
+  Paddock now redirects an autostart entry that starts an older or deleted `Paddock.exe` to itself. Entries that are switched
+  off, belong to a newer version or were found by a portable copy stay as they are.
+- A `config.json` written by a newer Paddock is no longer mistaken for a damaged one and replaced by an older backup. Paddock
+  says so and quits without changing anything, also if the file appears while it runs.
+- If `config.json` could not be read at startup (e.g. locked by another program), Paddock overwrote it with an empty
+  configuration when it ended.
+- Paddocks came in front of open windows, and stayed there, when a dialog of the desktop or one opened from a paddock came to the
+  front. Windows moves all windows with the same owner together; paddocks now stay where they are unless the desktop itself
+  comes to the front (Win+D).
+
 ## [0.8.0] - 2026-12-25
 
 First public release: a lightweight desktop organizer for Windows 10 and 11. The [README](https://github.com/smaxxup/Paddock#readme)
@@ -206,5 +233,6 @@ What Paddock could do up to then.
 - Tray menu, autostart (per user), portable mode, local log file, per-monitor DPI awareness, dark mode menus.
 - Unit tests for the core logic and an integration test script with isolated instances.
 
-[Unreleased]: https://github.com/smaxxup/Paddock/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/smaxxup/Paddock/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/smaxxup/Paddock/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/smaxxup/Paddock/releases/tag/v0.8.0

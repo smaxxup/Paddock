@@ -45,7 +45,7 @@ otherwise; deleting it is harmless, it is rebuilt on the next start.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `schemaVersion` | int | `3` | Format version. Older versions are migrated automatically on load. A config with a **newer** version than the running Paddock is refused (it is never silently downgraded). |
+| `schemaVersion` | int | `3` | Format version. Older versions are migrated automatically on load. A config with a **newer** version than the running Paddock is left untouched and Paddock quits (see [below](#backups-snapshots-and-recovery)). |
 | `settings` | object | | Global settings, see [settings](#settings). |
 | `paddocks` | array | | The paddocks, see [paddocks](#paddocks). |
 | `rules` | array | | Sorting and cleanup rules, see [rules](#rules). |
@@ -72,6 +72,7 @@ All of these can be changed in the tray menu → *Settings …*; only the colour
 | `screenMargin` | int | `0` | Distance in DIP that paddocks keep from the screen edges while moving, resizing and when created. Holding Alt ignores it. |
 | `paddockSpacing` | int | `0` | Distance in DIP at which paddocks snap next to each other. `0` = edge to edge. Holding Alt ignores it. |
 | `rollupOnHover` | bool | `true` | A rolled-up paddock unrolls while the mouse is over it. |
+| `logWindowOrder` | bool | `false` | Diagnosis if paddocks end up in front of open windows: writes every reorder of a paddock (`SWP_*` flags, `insertAfter`, attach mode), window switches and the monitor setup to `paddock.log`. A `WARN` line `state: … in front of n window(s)` marks the moment it happened. Contains window classes, no window titles or file names. |
 | `backupCount` | int | `20` | Number of automatic backups kept in `backups\` (minimum 1). Snapshots are not counted and never deleted. |
 | `cleanupIntervalMinutes` | int | `30` | How often rules with `autoApply: true` run. Minimum 5. |
 | `checkForUpdates` | bool | `false` | Once a day (first time two minutes after start), ask GitHub for the latest release and show *Update available* in the tray menu if it is newer. Nothing is downloaded or installed. |
@@ -352,7 +353,7 @@ Rule target folders additionally support the [date tokens](#date-tokens-in-targe
 | `--portable` | Store data in `data\` next to `Paddock.exe`. Same as placing an (empty) `portable.txt` next to the exe. |
 | `--keep-explorer-icons` | Do not hide Explorer's desktop icons (handy for trying Paddock). |
 | `--language <de\|en\|auto>` | Language for this start, whatever the setting says. |
-| `--autostart` | Used by *Start with Windows*: waits up to 30 s for Explorer's desktop before showing the paddocks. |
+| `--autostart` | Used by *Start with Windows*: waits up to 30 s for Explorer's desktop before showing the paddocks. At every start, Paddock redirects an active autostart entry of an older or deleted `Paddock.exe` to itself – not with `--config`, `--portable` or `--render-test`. |
 | `--render-test <dir>` | Test aid: renders every paddock to `<dir>\<title>.png` and exits. No tray, hotkeys or mouse hooks, Explorer's icons are left alone; may run next to a normal instance. |
 | `--render-delay <s>` | Seconds to wait before rendering in render-test mode (1–600, default 5). |
 | `--desktop <dir>` | Test aid: use `<dir>` instead of the user's and public desktop. |
@@ -369,6 +370,11 @@ Only one Paddock instance runs per user; starting it a second time does nothing.
 - **Restore** (tray → *Restore backup …*): the current state is backed up first, then the chosen file is loaded.
 - **Corrupted config at start**: the broken file is copied to `config.json.<timestamp>.broken`, then the newest readable
   backup is loaded (or defaults, if none is readable). You get a notification.
+- **Config of a newer Paddock** (higher `schemaVersion`): it is not damaged, so it is neither replaced nor copied. Paddock shows a
+  message and quits; start the newer version. The same happens if such a file appears while Paddock runs.
+- **Intact `.broken` files**: up to 0.8.0, an older Paddock took the config of a newer one for damaged. If Paddock finds such a file
+  that it can read, it offers once to restore it (the current state is backed up first). Either way the file is moved to
+  `backups\snapshot-<timestamp>-recovered.json`.
 
 ## Complete example
 

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using Paddock.App.Desktop;
 using Paddock.App.Dialogs;
 using Paddock.App.Infrastructure;
 using Paddock.Core.Model;
@@ -59,14 +60,16 @@ internal sealed partial class AppController
         var hideForGame = _gaming && gm.HidePaddocks && profile?.WhenGaming != true;
         var pauseAll = _gaming && gm.PauseWidgets;
 
+        int shown = 0, hidden = 0;
         foreach (var (id, w) in _windows)
         {
             var visible = !_quickHidden && !hideForGame && ProfileSelector.IsVisible(profile, id);
-            if (visible && !w.IsVisible) { w.Show(); w.PlaceAt(w.Rect); }
-            else if (!visible && w.IsVisible) w.Hide();
+            if (visible && !w.IsVisible) { w.Show(); w.PlaceAt(w.Rect); shown++; }
+            else if (!visible && w.IsVisible) { w.Hide(); hidden++; }
             try { w.ViewModel.Widget?.SetPaused(!visible || pauseAll); }
             catch (Exception ex) { Log.Error($"Plugin {w.ViewModel.Config.PluginId}: SetPaused", ex); }
         }
+        if (shown + hidden > 0) WindowOrderLog.Note($"visibility: {shown} shown, {hidden} hidden, gaming={_gaming}, quickHidden={_quickHidden}");
         _widgetsPaused = pauseAll;
     }
 

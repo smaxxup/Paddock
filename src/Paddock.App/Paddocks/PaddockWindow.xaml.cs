@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Paddock.App.Desktop;
 using Paddock.App.Dialogs;
 using Paddock.App.Infrastructure;
 using Paddock.App.Interop;
@@ -22,7 +23,7 @@ public partial class PaddockWindow : Window
     private readonly DispatcherTimer _collapseTimer;
 
     private IntPtr _hwnd;
-    private bool _ownedByDesktop;
+    private bool _ownedByDesktop, _raising;
     private PixelRect _rect;
     private double _monitorScale = 1;
 
@@ -135,6 +136,8 @@ public partial class PaddockWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         var source = HwndSource.FromHwnd(_hwnd);
         source.AddHook(WndProc);
+        WindowOrderLog.Register(_hwnd);
+        Closed += (_, _) => WindowOrderLog.Unregister(_hwnd);
         DarkMode.Allow(_hwnd); // context menus owned by this window follow the system dark mode
 
         // Tool window: no taskbar button, not in Alt+Tab. It may be activated (keyboard: Del, F2, ...),
@@ -161,17 +164,44 @@ public partial class PaddockWindow : Window
         if (msg != Native.WM_WINDOWPOSCHANGING) return IntPtr.Zero;
 
         var pos = System.Runtime.InteropServices.Marshal.PtrToStructure<Native.WINDOWPOS>(lParam);
-        if ((pos.flags & Native.SWP_NOZORDER) != 0) return IntPtr.Zero;
+        if ((pos.flags & Native.SWP_NOZORDER) != 0 || _raising) return IntPtr.Zero;
+        var requested = pos;
 
         // Fallback mode: stay at the bottom whatever anyone else does.
         // Owned mode: activation (a click) is the only reorder without SWP_NOACTIVATE. Refuse it, or Windows raises
         // this paddock and then all others with it, since they share an owner, above the user's windows.
+        // The same happens when another window of that owner comes to the front, e.g. a dialog of the desktop: stay in place.
         // Other reorders (e.g. Win+D raising the desktop together with its owned windows) must pass unchanged.
-        if (!_ownedByDesktop || pos.hwndInsertAfter == Native.HWND_TOP) pos.hwndInsertAfter = Native.HWND_BOTTOM;
-        else if ((pos.flags & Native.SWP_NOACTIVATE) == 0) pos.flags |= Native.SWP_NOZORDER;
-        else return IntPtr.Zero;
+        string answer;
+        if (!_ownedByDesktop || pos.hwndInsertAfter == Native.HWND_TOP) (pos.hwndInsertAfter, answer) = (Native.HWND_BOTTOM, "to BOTTOM");
+        else if ((pos.flags & Native.SWP_NOACTIVATE) == 0) (pos.flags, answer) = (pos.flags | Native.SWP_NOZORDER, "refused");
+        else if (pos.hwndInsertAfter != Native.HWND_BOTTOM && DesktopLevel.StaysInPlace(hwnd))
+        {
+            (pos.flags, answer) = (pos.flags | Native.SWP_NOZORDER, "refused (moved along)");
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, ComeBackToDesktop);
+        }
+        else answer = "unchanged";
+        WindowOrderLog.Reorder(hwnd, requested, _ownedByDesktop, answer);
+        if (answer == "unchanged") return IntPtr.Zero;
         System.Runtime.InteropServices.Marshal.StructureToPtr(pos, lParam, false);
         return IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// After a refused reorder: should the desktop have been the one that came up after all, follow it. Otherwise it would
+    /// cover the paddock.
+    /// </summary>
+    private void ComeBackToDesktop()
+    {
+        if (!_ownedByDesktop || !Native.IsWindow(_hwnd) || !DesktopLevel.IsBehindDesktop(_hwnd)) return;
+        _raising = true;
+        try
+        {
+            var above = Native.GetWindow(Native.GetWindow(_hwnd, Native.GW_OWNER), Native.GW_HWNDPREV); // none: to the top
+            Native.SetWindowPos(_hwnd, above, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+            WindowOrderLog.Note($"paddock 0x{_hwnd:X}: was behind the desktop, raised again");
+        }
+        finally { _raising = false; }
     }
 
     /// <summary>Positions the paddock (screen pixels). Height shrinks to the title bar while rolled up.</summary>

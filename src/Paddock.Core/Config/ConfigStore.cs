@@ -39,6 +39,7 @@ public sealed class ConfigStore
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Paddock");
 
     /// <summary>Loads the config; falls back to the newest readable backup, then to defaults.</summary>
+    /// <exception cref="NewerConfigException">Written by a newer Paddock. Nothing on disk was changed.</exception>
     public AppConfig Load(out string? warning)
     {
         warning = null;
@@ -55,42 +56,63 @@ public sealed class ConfigStore
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidDataException)
         {
+            var recovered = NewestReadableBackup(out var timestamp); // before anything is written: may throw NewerConfigException
             var broken = ConfigPath + "." + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".broken";
             File.Copy(ConfigPath, broken, overwrite: true);
-            foreach (var backup in ListBackups())
-            {
-                try
-                {
-                    var cfg = Parse(File.ReadAllText(backup.Path));
-                    warning = L.T($"config.json war beschädigt ({ex.Message}). Backup vom {backup.Timestamp:g} wurde geladen, die defekte Datei liegt unter {broken}.",
-                        $"config.json was damaged ({ex.Message}). The backup from {backup.Timestamp:g} was loaded, the broken file is at {broken}.");
-                    Save(cfg, backupPrevious: false);
-                    return cfg;
-                }
-                catch (Exception) { /* try the next older backup */ }
-            }
-            warning = L.T($"config.json war beschädigt ({ex.Message}) und kein Backup war lesbar. Standardkonfiguration wurde erstellt, die defekte Datei liegt unter {broken}.",
-                $"config.json was damaged ({ex.Message}) and no backup was readable. A default configuration was created, the broken file is at {broken}.");
-            var defaults = DefaultConfig.Create();
-            Save(defaults, backupPrevious: false);
-            return defaults;
+            warning = recovered is not null
+                ? L.T($"config.json war beschädigt ({ex.Message}). Backup vom {timestamp:g} wurde geladen, die defekte Datei liegt unter {broken}.",
+                    $"config.json was damaged ({ex.Message}). The backup from {timestamp:g} was loaded, the broken file is at {broken}.")
+                : L.T($"config.json war beschädigt ({ex.Message}) und kein Backup war lesbar. Standardkonfiguration wurde erstellt, die defekte Datei liegt unter {broken}.",
+                    $"config.json was damaged ({ex.Message}) and no backup was readable. A default configuration was created, the broken file is at {broken}.");
+            var config = recovered ?? DefaultConfig.Create();
+            Save(config, backupPrevious: false);
+            return config;
         }
+    }
+
+    /// <remarks>If the newest one belongs to a newer Paddock, so did the damaged file: an older backup would lose the changes since then.</remarks>
+    private AppConfig? NewestReadableBackup(out DateTime timestamp)
+    {
+        foreach (var backup in ListBackups())
+        {
+            timestamp = backup.Timestamp;
+            try { return Parse(File.ReadAllText(backup.Path)); }
+            catch (Exception ex) when (ex is not NewerConfigException) { /* try the next older backup */ }
+        }
+        timestamp = default;
+        return null;
     }
 
     public static AppConfig Parse(string json)
     {
+        ThrowIfNewer(json); // first: a newer file may contain values that cannot be deserialized here
         var config = JsonSerializer.Deserialize<AppConfig>(RenameOldFields(json), JsonOptions) ?? throw new InvalidDataException(L.T("config.json ist leer.", "config.json is empty."));
-        if (config.SchemaVersion > AppConfig.CurrentSchemaVersion)
-            throw new InvalidDataException(L.T($"config.json stammt von einer neueren Paddock-Version (Schema {config.SchemaVersion}).",
-                $"config.json comes from a newer Paddock version (schema {config.SchemaVersion})."));
         Migrate(config);
         return config;
     }
 
+    private static readonly JsonDocumentOptions DocumentOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    private static void ThrowIfNewer(string json)
+    {
+        using var document = JsonDocument.Parse(json, DocumentOptions);
+        if (document.RootElement.ValueKind == JsonValueKind.Object
+            && document.RootElement.TryGetProperty("schemaVersion", out var version) && version.ValueKind == JsonValueKind.Number
+            && version.GetDouble() > AppConfig.CurrentSchemaVersion)
+            throw new NewerConfigException(version.GetRawText());
+    }
+
+    /// <exception cref="NewerConfigException">A newer Paddock has written config.json meanwhile. It was left as it is.</exception>
     public void Save(AppConfig config, bool backupPrevious = true)
     {
         var json = JsonSerializer.Serialize(config, JsonOptions);
         if (json == LastWrittenJson) return;
+
+        if (File.Exists(ConfigPath))
+        {
+            try { ThrowIfNewer(File.ReadAllText(ConfigPath)); }
+            catch (JsonException) { /* damaged by a hand edit: replaced as before, the backup keeps it */ }
+        }
 
         if (backupPrevious && File.Exists(ConfigPath))
         {
@@ -111,10 +133,16 @@ public sealed class ConfigStore
     {
         Directory.CreateDirectory(BackupDirectory);
         var safe = string.Concat(label.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
-        var name = $"snapshot-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}-{safe}";
+        var path = SnapshotPath(DateTime.Now, safe);
+        File.WriteAllText(path, JsonSerializer.Serialize(config, JsonOptions));
+        return path;
+    }
+
+    private string SnapshotPath(DateTime timestamp, string label)
+    {
+        var name = $"snapshot-{timestamp.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}-{label}";
         var path = Path.Combine(BackupDirectory, name + ".json");
         for (var n = 2; File.Exists(path); n++) path = Path.Combine(BackupDirectory, $"{name}-{n}.json"); // never replace one
-        File.WriteAllText(path, JsonSerializer.Serialize(config, JsonOptions));
         return path;
     }
 
@@ -126,6 +154,31 @@ public sealed class ConfigStore
         return new DirectoryInfo(BackupDirectory).GetFiles("*.json")
             .Select(f => new BackupEntry(f.FullName, f.LastWriteTime, f.Name.StartsWith("snapshot-", StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(b => b.Timestamp);
+    }
+
+    /// <summary>
+    /// Files set aside as damaged that are intact, newest first. Up to 0.8.0, an older Paddock did that to a config.json it was
+    /// too old for and went on with an older backup.
+    /// </summary>
+    public IReadOnlyList<BackupEntry> ListIntactBroken()
+    {
+        var found = new List<BackupEntry>();
+        foreach (var file in new DirectoryInfo(Path.GetDirectoryName(ConfigPath)!).GetFiles("config.json.*.broken").OrderByDescending(f => f.LastWriteTime))
+        {
+            try { Parse(File.ReadAllText(file.FullName)); }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidDataException or NewerConfigException or IOException or UnauthorizedAccessException) { continue; }
+            found.Add(new BackupEntry(file.FullName, file.LastWriteTime, IsSnapshot: false));
+        }
+        return found;
+    }
+
+    /// <summary>Moves a file from <see cref="ListIntactBroken"/> to the snapshots, where it can be restored any time and is not offered again.</summary>
+    public string KeepAsSnapshot(BackupEntry broken)
+    {
+        Directory.CreateDirectory(BackupDirectory);
+        var path = SnapshotPath(broken.Timestamp, L.T("wiedergefunden", "recovered"));
+        File.Move(broken.Path, path);
+        return path;
     }
 
     private void PruneBackups(int keep)
@@ -149,8 +202,7 @@ public sealed class ConfigStore
         if (!json.Contains(old, StringComparison.OrdinalIgnoreCase)) return json;
         try
         {
-            var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-            if (JsonNode.Parse(json, documentOptions: options) is not JsonObject root) return json;
+            if (JsonNode.Parse(json, documentOptions: DocumentOptions) is not JsonObject root) return json;
             if (root["schemaVersion"] is JsonValue v && v.TryGetValue<int>(out var version) && version >= 3) return json;
 
             Rename(root, old + "s", "paddocks");

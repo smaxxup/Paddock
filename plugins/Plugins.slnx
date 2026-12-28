@@ -5,4 +5,7 @@
   <Project Path="HomeAssistant/Paddock.Widgets.HomeAssistant.csproj" />
   <Project Path="Homelab/Paddock.Widgets.Homelab.csproj" />
   <Project Path="JsonData/Paddock.Widgets.JsonData.csproj" />
+  <Project Path="Media/Paddock.Widgets.Media.csproj" />
+  <Project Path="Script/Paddock.Widgets.Script.csproj" />
+  <Project Path="SystemUsage/Paddock.Widgets.SystemUsage.csproj" />
 </Solution>

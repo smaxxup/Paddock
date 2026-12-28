@@ -127,7 +127,7 @@ while Paddock runs.
 
 | Member | Description |
 |---|---|
-| `string Id` | Stable id stored in `config.json`, e.g. `"homelab"`. Lowercase, no spaces. Never change it after release. Built-in ids are reserved (`bambu`, `calendar`, `games`, `homeassistant`, `homelab`, `json`, `recent`, `script`, `tasks`). |
+| `string Id` | Stable id stored in `config.json`, e.g. `"homelab"`. Lowercase, no spaces. Never change it after release. Built-in ids are reserved (`bambu`, `calendar`, `games`, `homeassistant`, `homelab`, `json`, `media`, `recent`, `script`, `system-usage`, `tasks`). |
 | `string DisplayName` | Name shown in menus. |
 | `string Description` | One sentence describing the widget. |
 | `JsonObject CreateDefaultSettings()` | Settings a new widget starts with. Shown in the settings editor, so make them self-explanatory. |

@@ -170,7 +170,8 @@ it can be deleted at any time.
 
 `config.json` can be edited by hand while Paddock runs – changes are picked up within a second. If the file is broken,
 Paddock keeps running, shows a notification and, on the next start, falls back to the newest readable backup
-(the broken file is kept as `config.json.<timestamp>.broken`).
+(the broken file is kept as `config.json.<timestamp>.broken`). A file written by a newer Paddock is never replaced: the older
+version says so and quits.
 
 Paths may contain environment variables and known-folder tokens such as `{Downloads}`, `{Desktop}` or `{Documents}`;
 they resolve correctly even if you moved those folders to another drive. Cleanup rules additionally understand
@@ -189,10 +190,12 @@ uses it.
 | Id | What it shows |
 |---|---|
 | `homelab` | Ping/HTTP/TCP checks of your servers, local CPU/RAM, notes |
+| `system-usage` | CPU, memory and graphics card (any vendor) of this PC with bars and history |
 | `bambu` | Bambu Lab printer status in your LAN: progress, remaining time, temperatures, AMS |
 | `homeassistant` | Home Assistant sensors live, lights/switches/scenes with a click, dimming with the mouse wheel |
 | `json` | Values from any JSON API (Proxmox, Uptime Kuma, Glances, Pi-hole, …) – pick them from the response, no code needed |
-| `script` | *(planned)* Output of your own PowerShell/Python script |
+| `script` | Output of your own PowerShell/Python/… script: lines with status colours and bars, or plain text |
+| `media` | What is playing (Spotify, browser, media player) with cover, previous, play/pause and next |
 | `games` | Installed Steam / Epic / GOG games with covers, click to launch |
 | `calendar` | Upcoming events from ICS feeds, with a *join* button for Teams/Zoom/Meet |
 | `tasks` | A Markdown checklist file you can tick off on the desktop |

@@ -2,10 +2,12 @@
   Paddock integration tests. Runs isolated instances (own config, own test desktop, render-test mode without
   hooks/hotkeys/tray), so a normally running Paddock and the real desktop are not touched.
 
-  Usage:  powershell -ExecutionPolicy Bypass -File tests\integration.ps1 [-Exe Paddock.exe] [-Part basics|robust|plugins|views|idle]
-  Without -Part the five independent parts run at the same time, each with its own folder below %TEMP%\paddock-it.
+  Usage:  powershell -ExecutionPolicy Bypass -File tests\integration.ps1 [-Exe Paddock.exe] [-Part basics|robust|plugins|views|idle|windows]
+  Without -Part the first five, independent parts run at the same time, each with its own folder below %TEMP%\paddock-it.
+  The last one, "windows", runs alone afterwards: for about 40 seconds it switches between real windows and shows the
+  desktop (Win+D), so leave mouse and keyboard alone.
 #>
-param([string]$Exe, [ValidateSet("", "basics", "robust", "plugins", "views", "idle")][string]$Part = "")
+param([string]$Exe, [ValidateSet("", "basics", "robust", "plugins", "views", "idle", "windows")][string]$Part = "")
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -21,7 +23,7 @@ if (-not $Exe) {
 }
 
 if (-not $Part) {
-    $runs = foreach ($p in "basics", "robust", "plugins", "views", "idle") {
+    function Start-Part([string]$p) {
         $log = Join-Path $root "$p.log"
         New-Item -ItemType Directory $root -Force | Out-Null
         $process = Start-Process powershell -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
@@ -29,12 +31,15 @@ if (-not $Part) {
         $null = $process.Handle # keeps ExitCode readable after the process has ended
         [pscustomobject]@{ Process = $process; Log = $log }
     }
-    $sum = 0
-    foreach ($run in $runs) {
+    $script:sum = 0
+    function Wait-Part($run) {
         $run.Process.WaitForExit()
         Get-Content $run.Log, "$($run.Log).err"
-        $sum += [math]::Abs($run.Process.ExitCode)
+        $script:sum += [math]::Abs($run.Process.ExitCode)
     }
+    $runs = "basics", "robust", "plugins", "views", "idle" | ForEach-Object { Start-Part $_ }
+    foreach ($run in $runs) { Wait-Part $run }
+    Wait-Part (Start-Part "windows")
     exit $sum
 }
 $root = Join-Path $root $Part
@@ -172,6 +177,18 @@ $r = Invoke-Paddock
 Check "Kaputte config.json beim Start → Backup geladen" (($r.Log -match 'beschädigt').Count -ge 1 -and $r.Counts.Count -ge 4) "$($r.Counts.Count) Paddocks"
 Check "Defekte Datei als .broken gesichert" ((Get-ChildItem "$root\cfg\*.broken").Count -ge 1)
 
+# --- T6b: a config.json written by a newer Paddock stays untouched, at startup and while running ---------------
+$good = [IO.File]::ReadAllText("$root\cfg\config.json")
+$newer = $good -replace '"schemaVersion": \d+', '"schemaVersion": 99' -replace '"AssignToPaddock"', '"TeleportToPaddock"'
+function Broken-Count { @(Get-ChildItem "$root\cfg\*.broken").Count }
+$broken = Broken-Count
+$r = Invoke-Paddock -Delay 6 -During { [IO.File]::WriteAllText("$root\cfg\config.json", $newer) }
+Check "Neuere config.json im Betrieb: beendet sich, Datei bleibt" ($r.ExitCode -eq 1 -and [IO.File]::ReadAllText("$root\cfg\config.json") -ceq $newer) "Exitcode $($r.ExitCode)"
+$r = Invoke-Paddock -Delay 2
+Check "Neuere config.json beim Start: beendet sich, Datei bleibt" ($r.ExitCode -eq 1 -and [IO.File]::ReadAllText("$root\cfg\config.json") -ceq $newer) "Exitcode $($r.ExitCode)"
+Check "Neuere config.json gilt nicht als beschädigt" ((Broken-Count) -eq $broken -and @($r.Log -match 'neueren Paddock-Version').Count -ge 2) "$(Broken-Count) .broken"
+[IO.File]::WriteAllText("$root\cfg\config.json", $good)
+
 # --- T7: invalid rules and a broken plugin don't break anything; the sample plugin works beside them ---------
 $cfg = Get-Content "$root\cfg\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $cfg.rules = @([pscustomobject]@{ name = "Kaputt"; enabled = $true; match = "all"; action = "assignToPaddock"; targetPaddockId = "gibtsnicht"
@@ -214,7 +231,7 @@ function Edit-Config([scriptblock]$change) {
 }
 function Widget([string]$id) { [pscustomobject]@{ id = "w-$id"; title = "W-$id"; kind = "plugin"; pluginId = $id; pluginSettings = [pscustomobject]@{} } }
 function New-Log { Remove-Item "$root\cfg\paddock.log*" -ErrorAction SilentlyContinue }
-$own = "bambu", "calendar", "games", "homeassistant", "homelab", "json"
+$own = "bambu", "calendar", "games", "homeassistant", "homelab", "json", "media", "script", "system-usage"
 
 Reset-Env; New-TestDesktop
 $r = Invoke-Paddock -Delay 1
@@ -296,6 +313,17 @@ $r = Invoke-Paddock -Delay 12 -WaitBefore 6 -During {
 Check "Leerlauf-CPU < 1 %" ($script:res.CpuPercent -lt 1) ("{0:N2} % CPU" -f $script:res.CpuPercent)
 Check "Arbeitsspeicher < 300 MB" ($script:res.MB -lt 300) "$($script:res.MB) MB"
 
+# --- T11: English user interface, chosen by the setting -------------------------------------------------------
+Reset-Env; New-TestDesktop
+Set-Content "$root\cfg\config.json" '{ "schemaVersion": 2, "settings": { "language": "English" }, "paddocks": [ { "id": "t", "title": "T", "kind": "Plugin", "pluginId": "missing" } ] }' -Encoding utf8
+$r = Invoke-Paddock -Delay 2 -Language ""
+Check "Englisch per Einstellung" (($r.Log -match 'Start to first frame').Count -eq 1 -and ($r.Log -match 'is not installed').Count -ge 1) (@($r.Log -match 'is not')[0])
+Reset-Env
+$r = Invoke-Paddock -Delay 1 -Language "en"
+Check "Erster Start auf Englisch: englische Titel" ($r.Counts.ContainsKey('Programs') -and $r.Counts.ContainsKey('Documents')) "$($r.Counts.Keys)"
+
+}
+if ($Part -eq "windows") {
 # --- T10: a click on a paddock leaves all paddocks behind the open windows (takes the focus for a moment) ------
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -315,15 +343,31 @@ public static class ZOrder {
     public static IntPtr[] Paddocks(uint pid) {
         return All().FindAll(h => { uint p, o; GetWindowThreadProcessId(h, out p); var owner = GetWindow(h, 4);
             GetWindowThreadProcessId(owner, out o); return p == pid && owner != IntPtr.Zero && o != pid && IsWindowVisible(h); }).ToArray(); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int max);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    /// Sends a broadcast (WM_DISPLAYCHANGE, TaskbarCreated) to the hidden message window of this Paddock only.
+    public static bool Notify(uint pid, string message) {
+        var target = All().Find(h => { uint p; GetWindowThreadProcessId(h, out p); if (p != pid) return false;
+            var t = new System.Text.StringBuilder(64); GetWindowText(h, t, 64); return t.ToString() == "PaddockMessageWindow"; });
+        return target != IntPtr.Zero && PostMessage(target, message == "display" ? 0x7Eu : RegisterWindowMessage(message), IntPtr.Zero, IntPtr.Zero); }
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int index, IntPtr value);
+    public static void SetOwner(IntPtr h, IntPtr owner) { SetWindowLongPtr(h, -8, owner); }
+    /// The window that owns the paddocks, i.e. the desktop.
+    public static IntPtr Owner(IntPtr h) { return GetWindow(h, 4); }
     public static int CountAbove(IntPtr window, IntPtr[] others) {
         var all = All(); var at = all.IndexOf(window); return Array.FindAll(others, h => all.IndexOf(h) < at).Length; }
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
     public static void Activate(IntPtr h) {
+        // Windows lets only the program with the latest input change the foreground window: press an unassigned key.
+        keybd_event(0xE8, 0, 0, IntPtr.Zero); keybd_event(0xE8, 0, 2, IntPtr.Zero); System.Threading.Thread.Sleep(30);
         uint pid; uint theirs = GetWindowThreadProcessId(GetForegroundWindow(), out pid), mine = GetCurrentThreadId();
         var attach = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true);
         try { SetForegroundWindow(h); } finally { if (attach) AttachThreadInput(mine, theirs, false); } }
 }
 '@
 $script:z = "nicht gelaufen"
+Reset-Env; New-TestDesktop
 $r = Invoke-Paddock -Delay 6 -WaitBefore 1 -During {
     param($p)
     $form = New-Object System.Windows.Forms.Form -Property @{ Text = "Paddock-Test"; Width = 240; Height = 120; ShowInTaskbar = $false }
@@ -339,14 +383,92 @@ $r = Invoke-Paddock -Delay 6 -WaitBefore 1 -During {
 }
 Check "Klick auf ein Paddock: alle bleiben hinter offenen Fenstern" ($script:z -match '^([2-9]|\d\d) Paddocks, davor: 0, nach Klick: 0, aktiv: True$') $script:z
 
-# --- T11: English user interface, chosen by the setting -------------------------------------------------------
+# --- T10b: whatever happens to the windows, the paddocks stay behind them (and visible on Win+D) ---------------
+# Real windows, real desktop; the display change and the Explorer restart are only announced to this Paddock.
+# Hiding and showing by command runs the same code as gaming mode and profiles (ApplyVisibility).
 Reset-Env; New-TestDesktop
-Set-Content "$root\cfg\config.json" '{ "schemaVersion": 2, "settings": { "language": "English" }, "paddocks": [ { "id": "t", "title": "T", "kind": "Plugin", "pluginId": "missing" } ] }' -Encoding utf8
-$r = Invoke-Paddock -Delay 2 -Language ""
-Check "Englisch per Einstellung" (($r.Log -match 'Start to first frame').Count -eq 1 -and ($r.Log -match 'is not installed').Count -ge 1) (@($r.Log -match 'is not')[0])
-Reset-Env
-$r = Invoke-Paddock -Delay 1 -Language "en"
-Check "Erster Start auf Englisch: englische Titel" ($r.Counts.ContainsKey('Programs') -and $r.Counts.ContainsKey('Documents')) "$($r.Counts.Keys)"
+$null = Invoke-Paddock -Delay 1 # creates the default configuration
+$cfg = Get-Content "$root\cfg\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$cfg.settings | Add-Member logWindowOrder $true -Force
+$cfg | ConvertTo-Json -Depth 20 | Set-Content "$root\cfg\config.json" -Encoding utf8
+$env:PADDOCK_CONTROL_PIPE = "paddock-it-windows-$PID"
+$script:steps = [ordered]@{}
+$r = Invoke-Paddock -Delay 28 -WaitBefore 1 -During {
+    param($p)
+    $forms = 1..2 | ForEach-Object { New-Object System.Windows.Forms.Form -Property @{ Text = "Paddock-Test $_"; Width = 500; Height = 400 } }
+    $shell = New-Object -ComObject Shell.Application
+    function Wait-Windows([int]$ms = 400) { for ($t = 0; $t -lt $ms; $t += 30) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 } }
+    function Send-Command([string]$cmd) {
+        $pipe = New-Object System.IO.Pipes.NamedPipeClientStream ".", $env:PADDOCK_CONTROL_PIPE, 'InOut'
+        try {
+            $pipe.Connect(3000)
+            $bytes = [Text.Encoding]::UTF8.GetBytes("{`"cmd`":`"$cmd`"}`n"); $pipe.Write($bytes, 0, $bytes.Length); $pipe.Flush()
+            $null = $pipe.ReadByte()
+        } finally { $pipe.Dispose() }
+    }
+    # Paddocks in front of the test windows; the paddocks are looked up anew, a restart of Explorer creates new ones.
+    function Record([string]$name) {
+        $pads = [ZOrder]::Paddocks($p.Id)
+        $above = ($forms | Where-Object { $_.WindowState -ne 'Minimized' } | ForEach-Object { [ZOrder]::CountAbove($_.Handle, $pads) } | Measure-Object -Maximum).Maximum
+        $script:steps[$name] = [pscustomobject]@{ Paddocks = $pads.Count; Above = [int]$above }
+        # Win+D: the paddocks must be visible, i.e. every window is minimized or behind them.
+        $covering = @($forms | Where-Object { $_.WindowState -ne 'Minimized' -and [ZOrder]::CountAbove($_.Handle, $pads) -lt $pads.Count }).Count
+        $script:steps[$name] | Add-Member Covering $covering
+        $script:steps[$name] | Add-Member AboveDesktop ([ZOrder]::CountAbove($desktop, $pads))
+    }
+    try {
+        foreach ($f in $forms) { $f.Show(); [ZOrder]::Activate($f.Handle); Wait-Windows }
+        $desktop = [ZOrder]::Owner([ZOrder]::Paddocks($p.Id)[0])
+        Record "Start"
+        foreach ($i in 1..6) { [ZOrder]::Activate($forms[$i % 2].Handle); Wait-Windows 150 }
+        Record "Fensterwechsel"
+        foreach ($i in 1..2) { $forms[1].WindowState = 'Minimized'; Wait-Windows; $forms[1].WindowState = 'Normal'; Wait-Windows }
+        Record "Minimieren und Wiederherstellen"
+        foreach ($f in $forms) { $f.WindowState = 'Minimized' }; Wait-Windows
+        foreach ($f in $forms) { $f.WindowState = 'Normal' }; Wait-Windows
+        Record "Alle minimieren und wiederherstellen"
+        [ZOrder]::Activate($desktop); Wait-Windows
+        Record "Klick auf den Desktop"
+        [ZOrder]::Activate($forms[0].Handle); Wait-Windows
+        Record "Fenster nach Klick auf den Desktop"
+        # Same owner as the paddocks, like Explorer's own dialogs for the desktop or those opened from a paddock's menu.
+        foreach ($owner in @("Desktops", $desktop), @("Paddocks", [ZOrder]::Paddocks($p.Id)[0])) {
+            $dialog = New-Object System.Windows.Forms.Form -Property @{ Text = "Paddock-Test"; Width = 240; Height = 120; ShowInTaskbar = $false }
+            try {
+                [ZOrder]::SetOwner($dialog.Handle, $owner[1])
+                $dialog.Show(); [ZOrder]::Activate($dialog.Handle); Wait-Windows
+                [ZOrder]::Activate($forms[0].Handle); Wait-Windows 200; [ZOrder]::Activate($dialog.Handle); Wait-Windows
+                Record "Dialog des $($owner[0]) im Vordergrund"
+            } finally { $dialog.Close() }
+        }
+        [ZOrder]::Activate($forms[0].Handle); Wait-Windows
+        [ZOrder]::Activate($desktop); Wait-Windows; $forms[0].WindowState = 'Minimized'; Wait-Windows; $forms[0].WindowState = 'Normal'; Wait-Windows
+        Record "Desktop aktiv, dann Wiederherstellen"
+        Send-Command "hide"; Wait-Windows; Send-Command "show"; Wait-Windows
+        Record "Aus- und Einblenden (Gaming-Modus, Profil)"
+        [ZOrder]::Activate($desktop); Wait-Windows; Send-Command "hide"; Wait-Windows; Send-Command "show"; Wait-Windows
+        Record "Aus- und Einblenden bei aktivem Desktop"
+        [ZOrder]::Activate($forms[1].Handle); Wait-Windows
+        $null = [ZOrder]::Notify($p.Id, "display"); Wait-Windows 1200
+        Record "Display-Änderung"
+        $null = [ZOrder]::Notify($p.Id, "TaskbarCreated"); Wait-Windows 1800
+        Record "Explorer-Neustart"
+        $shell.ToggleDesktop(); Wait-Windows 1200
+        try { Record "Win+D" } finally { $shell.ToggleDesktop(); Wait-Windows 1200 }
+        Record "Nach Win+D"
+        $null = [ZOrder]::Notify($p.Id, "display"); [ZOrder]::Activate($forms[0].Handle); Wait-Windows 1200
+        Record "Display-Änderung nach Win+D"
+    } finally { foreach ($f in $forms) { $f.Close() } }
+}
+Remove-Item Env:PADDOCK_CONTROL_PIPE
+$count = $script:steps["Start"].Paddocks
+foreach ($step in $script:steps.GetEnumerator()) {
+    $s = $step.Value
+    $placed = if ($step.Key -eq "Win+D") { $s.Covering -eq 0 } else { $s.Above -eq 0 }
+    Check "Reihenfolge: $($step.Key)" ($count -ge 2 -and $s.Paddocks -eq $count -and $s.AboveDesktop -eq $count -and $placed) "$($s.Above) von $($s.Paddocks) Paddocks vor den Fenstern, $($s.AboveDesktop) vor dem Desktop"
+}
+Check "Reihenfolge: alle Schritte gelaufen" ($script:steps.Count -eq 16) "$($script:steps.Count) von 16"
+Check "Protokoll der Reihenfolge ohne Fenstertitel" (($r.Log -match 'Fensterreihenfolge: state:').Count -ge 5 -and -not ($r.Log -match 'Paddock-Test')) "$(@($r.Log -match 'Fensterreihenfolge').Count) Zeilen"
 
 }
 

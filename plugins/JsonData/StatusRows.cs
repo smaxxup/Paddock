@@ -7,7 +7,7 @@ namespace Paddock.Widgets;
 
 public enum StatusLevel { None, Ok, Warning, Critical }
 
-/// <summary>One line of a status widget (data/script widgets).</summary>
+/// <summary>One line of a status widget (JSON data widget).</summary>
 public sealed record StatusRow(string Label, string Value, StatusLevel Level, string? Detail = null, double? Number = null);
 
 // --- data widget (JSON API) ---------------------------------------------------------------------------------
@@ -314,59 +314,4 @@ public static class JsonPath
 
     private static JsonNode? Child(JsonNode node, string name) =>
         node is JsonObject obj && obj.TryGetPropertyValue(name, out var child) ? child : null;
-}
-
-// --- script widget ---------------------------------------------------------------------------------------
-
-public sealed class ScriptWidgetConfig
-{
-    public string Command { get; set; } = "powershell";
-    public string Arguments { get; set; } = "-NoProfile -ExecutionPolicy Bypass -File \"C:\\scripts\\status.ps1\"";
-    public int IntervalSeconds { get; set; } = 60;
-    public int TimeoutSeconds { get; set; } = 20;
-}
-
-public static class ScriptOutput
-{
-    /// <summary>
-    /// Parses a script's stdout: {"items":[{"label","value","state","detail"}]} or {"text":"…"}.
-    /// Anything else is shown as plain text so a broken script is still visible instead of silent.
-    /// </summary>
-    public static (IReadOnlyList<StatusRow> Rows, string? Text) Parse(string stdout)
-    {
-        var trimmed = stdout.Trim();
-        if (trimmed.Length == 0) return ([], L.T("(keine Ausgabe)", "(no output)"));
-        try
-        {
-            var root = JsonNode.Parse(trimmed);
-            if (root?["items"] is JsonArray items)
-            {
-                var rows = items.OfType<JsonObject>().Select(o => new StatusRow(
-                    Str(o["label"]) ?? "",
-                    Str(o["value"]) ?? "",
-                    ParseLevel(Str(o["state"])),
-                    Str(o["detail"]),
-                    o["value"] is JsonValue jv && jv.TryGetValue<double>(out var n) ? n : null)).ToList();
-                return (rows, Str(root["text"]));
-            }
-            if (Str(root?["text"]) is { } text) return ([], text);
-        }
-        catch (JsonException) { }
-        return ([], trimmed.Length > 2000 ? trimmed[..2000] + " …" : trimmed);
-    }
-
-    private static string? Str(JsonNode? node) => node switch
-    {
-        null => null,
-        JsonValue v when v.GetValueKind() == JsonValueKind.String => v.GetValue<string>(),
-        _ => node.ToJsonString(),
-    };
-
-    public static StatusLevel ParseLevel(string? state) => state?.Trim().ToLowerInvariant() switch
-    {
-        "ok" or "up" or "good" or "green" => StatusLevel.Ok,
-        "warn" or "warning" or "slow" or "yellow" => StatusLevel.Warning,
-        "crit" or "critical" or "error" or "down" or "red" => StatusLevel.Critical,
-        _ => StatusLevel.None,
-    };
 }

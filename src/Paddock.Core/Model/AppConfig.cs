@@ -82,6 +82,9 @@ public sealed class AppSettings
     public int BackupCount { get; set; } = 20;
     public int CleanupIntervalMinutes { get; set; } = 30;
 
+    /// <summary>Diagnosis for paddocks in front of open windows: logs changes of the window order (window classes, no titles).</summary>
+    public bool LogWindowOrder { get; set; }
+
     /// <summary>Once a day, ask GitHub whether a newer release exists (off by default: Paddock makes no requests of its own otherwise).</summary>
     public bool CheckForUpdates { get; set; }
 

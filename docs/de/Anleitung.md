@@ -189,7 +189,7 @@ Ist die Update-Prüfung eingeschaltet und gibt es eine neue Version, steht ganz 
 | *Tastenkürzel* | Suchen und Aus-/Einblenden – ins Feld klicken und die Kombination drücken; Entf entfernt sie |
 | *Gaming-Modus* | Vollbild erkennen, Paddocks ausblenden, Widgets pausieren |
 | *Plugins* | Widget-Plugins ein- und ausschalten, installieren und entfernen, siehe [Abschnitt 15](#15-widgets-profile-und-spielmodus) |
-| *Erweitert* | Anbindung an den Desktop, Anzahl der Backups, Aufräum-Intervall, Konfigurationsdatei und Datenordner |
+| *Erweitert* | Anbindung an den Desktop, Anzahl der Backups, Aufräum-Intervall, Konfigurationsdatei und Datenordner, Protokoll zur Fehlersuche |
 
 ## 8. Das Paddock-Menü
 
@@ -338,7 +338,10 @@ Sie müssen nichts tun – ordnen Sie die Paddocks einfach in jedem Setup einmal
 | Widget | Zeigt |
 |---|---|
 | Homelab | Ob Ihre Geräte und Server erreichbar sind, CPU/RAM, Notizen |
+| Systemauslastung | Wie stark Prozessor, Arbeitsspeicher und Grafikkarte dieses PCs ausgelastet sind, mit Verlauf |
 | JSON-Daten | Werte aus Webdiensten wie Proxmox, Uptime Kuma, Pi-hole |
+| Skript | Ausgabe eines eigenen Skripts, z. B. in PowerShell oder Python |
+| Mediensteuerung | Was gerade läuft, mit Cover und Knöpfen für Zurück, Wiedergabe/Pause und Weiter |
 | Home Assistant | Sensoren live; Lichter, Schalter und Szenen per Klick |
 | Bambu Lab | Druckstatus im Heimnetz: Fortschritt, Restzeit, Temperaturen, AMS |
 | Spiele | Ihre installierten Steam-, Epic- und GOG-Spiele; Doppelklick startet |
@@ -373,6 +376,10 @@ Paddock speichert jede Änderung automatisch und hebt die **letzten 20 Stände**
   wird vorher selbst gesichert – Sie können also immer zurück.
 - Sollte die Konfigurationsdatei einmal beschädigt sein, lädt Paddock automatisch das neueste intakte Backup und gibt
   Ihnen Bescheid. Die defekte Datei bleibt als `.broken` erhalten.
+- Starten Sie nach einer neueren eine ältere Paddock-Version, kann diese die Einstellungen nicht lesen. Sie meldet das, beendet
+  sich und ändert nichts. Starten Sie dann die neuere Version.
+- Hat eine ältere Version intakte Einstellungen einmal als beschädigt beiseitegelegt, bietet Paddock einmalig an, sie
+  wiederherzustellen.
 - **Von einem anderen Desktop-Organizer umsteigen:** Tray → *Sicherung* → *Aus anderem Organizer importieren …*. Kennt
   Paddock das Format, liest es die aktuelle Anordnung (oder eine Sicherungsdatei, die Sie wählen) und zeigt alle Boxen zur
   Auswahl. Übernommen werden Titel, Position, Größe, Ordneransichten und welches Symbol in welcher Box liegt – in derselben
@@ -415,7 +422,9 @@ Ein anderes Programm verwendet es bereits; Paddock meldet das beim Start. Wähle
 → *Tastenkürzel* eine andere Kombination.
 
 **Paddocks liegen über meinen Fenstern oder verschwinden bei Win+D.**
-Bitte melden Sie das (siehe unten). Als Abhilfe können Sie in der Konfiguration im Abschnitt `settings`
+Bitte melden Sie das (siehe unten). Sehr hilfreich: vorher Tray → *Einstellungen …* → *Erweitert* → *Fensterreihenfolge
+protokollieren* einschalten und warten, bis es wieder passiert. Das Protokoll zeigt dann, was die Paddocks bewegt hat
+(Fensterklassen, keine Fenstertitel). Als Abhilfe können Sie in der Konfiguration im Abschnitt `settings`
 `"attachMode": "BottomMost"` setzen.
 
 **Beim Start von Paddock passiert nichts.**

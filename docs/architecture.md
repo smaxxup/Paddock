@@ -25,7 +25,9 @@ Paddock.slnx
 │  │  ├─ Rules/RuleEngine.cs            condition evaluation, move previews, target-folder templates
 │  │  ├─ Rules/AssignmentResolver.cs    which paddock shows which item; sorting; manual assignment
 │  │  ├─ Layout/LayoutResolver.cs       monitor signatures, relative placements, clamping, snapping
+│  │  ├─ Layout/WindowOrder.cs          when a paddock keeps its place in the window order; texts for the window order log
 │  │  ├─ Search/FuzzyMatcher.cs         subsequence matcher for the search window
+│  │  ├─ Startup/AutostartDecision.cs   whether an autostart entry of another Paddock is taken over
 │  │  ├─ Plugins/                       plugin.json, finding, installing and removing plugins, which ones are active
 │  │  └─ PathExpander.cs                {Downloads}-style tokens + environment variables
 │  ├─ Paddock.Plugins.Abstractions      net10.0-windows + WPF – the only assembly plugins compile against
@@ -61,6 +63,7 @@ goes on a new monitor setup, what a cleanup rule would move, how a config is mig
 | `AppController` | The composition root. Loads the config, creates one `PaddockWindow` per paddock, reacts to Explorer restarts, monitor changes, file changes and config edits, owns the tray menu, hotkeys, search, rules window and cleanup timer. Implements `IPaddockHost`, the interface paddock windows use to talk back. |
 | `DesktopHost` | Finds the window that hosts the desktop view (`Progman` or a `WorkerW` → `SHELLDLL_DefView` → `SysListView32`) and hides/shows Explorer's icon list. |
 | `DesktopGestures` | Low-level mouse hook in Paddock's own process: double-click on the bare desktop (hide/show all paddocks) and right-button drag (create paddock). A plain right-click is replayed so Explorer's menu still opens. |
+| `DesktopLevel`, `WindowOrderLog` | Whether a paddock is where it belongs in the window order, and the optional log for diagnosis (`logWindowOrder`). |
 | `MessageWindow` | Hidden window receiving `TaskbarCreated` (Explorer restarted), `WM_DISPLAYCHANGE` and `WM_HOTKEY`. |
 | `MonitorService` | Enumerates monitors with bounds, work area and DPI scale. |
 | `FolderSource` | Lists one or more folders and raises a debounced `Changed` event via `FileSystemWatcher`. Used for the desktop (user + public) and for each folder paddock. |
@@ -107,11 +110,11 @@ Paddock integrates with the desktop exclusively through documented, public windo
 | What | How |
 |---|---|
 | Find the desktop | `FindWindow("Progman")` / `EnumWindows` for a `WorkerW` that contains `SHELLDLL_DefView`. |
-| Place paddocks on the desktop | Paddock windows are top-level windows whose **owner** is set to the desktop host window (`GWLP_HWNDPARENT`). Windows keeps owned windows directly above their owner, so paddocks are above the wallpaper, below applications, and are raised together with the desktop on Win+D. Activation (a click) is the only reorder without `SWP_NOACTIVATE`; `WM_WINDOWPOSCHANGING` answers it with `SWP_NOZORDER`. Otherwise Windows would raise the clicked paddock and, because they share an owner, all others with it. They are tool windows (no taskbar button, not in Alt+Tab). |
+| Place paddocks on the desktop | Paddock windows are top-level windows whose **owner** is set to the desktop host window (`GWLP_HWNDPARENT`). Windows keeps owned windows directly above their owner, so paddocks are above the wallpaper, below applications, and are raised together with the desktop on Win+D. Activation (a click) is the only reorder without `SWP_NOACTIVATE`; `WM_WINDOWPOSCHANGING` answers it with `SWP_NOZORDER`. Otherwise Windows would raise the clicked paddock and, because they share an owner, all others with it. For the same reason, Windows takes the paddocks along when any other window owned by the desktop or by a paddock comes to the front (Explorer's dialogs for the desktop, dialogs opened from a paddock). A paddock that already lies directly above the desktop refuses that, unless the desktop itself is the foreground window (`WindowOrder.StaysInPlace`). They are tool windows (no taskbar button, not in Alt+Tab). |
 | Hide Explorer's icons | `ShowWindow(SysListView32, SW_HIDE)`. An out-of-context WinEvent hook (`EVENT_OBJECT_SHOW`, `WINEVENT_OUTOFCONTEXT`) notices when Explorer shows the list again (e.g. after a refresh) and hides it again. |
 | Restore Explorer's icons | `ShowWindow(…, SW_SHOWNA)` on exit, on crash handlers, and implicitly when Explorer restarts (a new list view is visible by default). Paddock only restores what it hid itself – or what a crashed instance left hidden: the list is invisible although *Show desktop icons* is on in Explorer (`HideIcons` = 0). |
 | Gestures on the desktop | `WH_MOUSE_LL` low-level mouse hook. Low-level hooks are called in the installing thread; no DLL is loaded into other processes. Clicks are only interpreted when `WindowFromPoint` is the bare desktop. |
-| Start at logon | Logon task in the Task Scheduler (per user, no admin rights), because Explorer handles the `Run` registry entries late and one by one. Started with `--autostart`, Paddock waits until desktop view and taskbar exist. Fallback if tasks are not allowed: `HKCU\…\Run`. |
+| Start at logon | Logon task in the Task Scheduler (per user, no admin rights), because Explorer handles the `Run` registry entries late and one by one. Started with `--autostart`, Paddock waits until desktop view and taskbar exist. Fallback if tasks are not allowed: `HKCU\…\Run`. An entry that still starts an older or deleted `Paddock.exe` is redirected at startup (`AutostartDecision` in Core); never by an older version, a portable copy, `--config`, or a development build. |
 | Explorer restart | `TaskbarCreated` broadcast → find the new desktop window, rebuild all paddock windows (with retries while Explorer starts). |
 | Hotkeys | `RegisterHotKey`. |
 | Fallback | `attachMode: BottomMost` – plain top-level windows kept at `HWND_BOTTOM`, used automatically if the desktop window cannot be found. |
@@ -157,8 +160,10 @@ goes through the regular shell APIs so it behaves like Explorer.
 - **Snapshots:** `backups\snapshot-<timestamp>-<label>.json`, never pruned.
 - **Recovery:** if `config.json` cannot be parsed at startup it is copied to `config.json.<timestamp>.broken`, then the
   newest readable backup is loaded; if none is readable, defaults are created. The user is notified.
-- **Migration:** `schemaVersion` is checked on load. Newer versions are refused (to avoid silently dropping data the
-  running version does not understand). Older versions are migrated in `Migrate`, e.g. schema 1 → 2 turned the built-in
+- **Newer versions:** `schemaVersion` is read from the raw JSON before anything is deserialized, because a newer file may
+  contain enum values this version does not know. `NewerConfigException` means: intact, but not ours. `Load` changes nothing,
+  `Save` refuses to replace such a file, and Paddock quits with a message. `AppController` only ever saves a config it has loaded.
+- **Migration:** Older versions are migrated in `Migrate`, e.g. schema 1 → 2 turned the built-in
   homelab widget (`kind: Widget`, `widget: {...}`) into a plugin paddock (`kind: Plugin`, `pluginId: "homelab"`,
   `pluginSettings`). `Migrate` also repairs hand-edit mistakes: duplicate or empty ids, multiple catch-alls, missing
   collections.
@@ -212,7 +217,10 @@ dotnet test tests\Paddock.Core.Tests
 paddock to a PNG and logs item counts, which the script checks. Scenarios: first start with default rules, live file changes, manual assignment beating rules,
 hand-editing the config while running, broken config at runtime and at startup (backup recovery), invalid rules, a
 broken plugin, the bundled plugins (loaded on demand, switched off, files not locked), an unreachable desktop folder, the list view, automatic height,
-idle CPU / memory, a click on a paddock next to an open window (takes the focus for a moment), and the English user interface. Independent groups run at the same time; `-Part` runs a single one.
+idle CPU / memory, and the English user interface. Independent groups run at the same time; `-Part` runs a single one.
+The part `windows` runs alone at the end, because it works with real windows and takes the focus for about 40 seconds: click on a
+paddock, window switches, minimizing, dialogs of the desktop, hiding and showing, display change and Win+D must all leave the
+paddocks behind the open windows.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests\integration.ps1

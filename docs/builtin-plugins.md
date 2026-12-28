@@ -11,8 +11,10 @@ Each widget lives in its own paddock (`"kind": "Plugin"`); its id goes into
 *Jeder Abschnitt endet mit einer kurzen deutschen Zusammenfassung.*
 
 - [homelab – server checks and system stats](#homelab)
+- [system-usage – CPU, memory and graphics card](#system-usage)
 - [json – values from any JSON API](#json)
 - [script – output of your own script](#script)
+- [media – what is playing](#media)
 - [bambu – Bambu Lab printer](#bambu)
 - [homeassistant – Home Assistant](#homeassistant)
 - [games – game launcher](#games)
@@ -66,6 +68,46 @@ Each target shows a coloured dot: green = up, yellow = slow, red = down, grey = 
 **Deutsch:** Prüft per Ping, HTTP oder TCP, ob Geräte im Heimnetz erreichbar sind (grün/gelb/rot), zeigt CPU- und
 RAM-Auslastung des PCs und eigene Notizen. `kind` ist `ping`, `http` oder `tcp`; `address` ist Host/IP, URL bzw.
 `host:port`.
+
+---
+
+## system-usage
+
+How busy the processor, memory and graphics card of this PC are: percentage, bar and a line with the last 60 readings.
+
+```json
+{
+  "showCpu": true,
+  "showRam": true,
+  "showGpu": true,
+  "showHistory": true,
+  "intervalSeconds": 2,
+  "warnAt": 80,
+  "critAt": 95
+}
+```
+
+| Setting | Description |
+|---|---|
+| `showCpu`, `showRam`, `showGpu` | What is shown. For one paddock per value, add the widget several times and leave only one of them on. |
+| `showHistory` | Show the history line (always 0 to 100 %, two minutes at the default interval). |
+| `intervalSeconds` | Seconds between two readings (minimum 1). |
+| `warnAt`, `critAt` | Percentage from which a value turns yellow or red. |
+
+The graphics card's load comes from the same Windows counters as in Task Manager, so it works with NVIDIA, AMD and Intel without
+extra tools: the busiest engine (3D, copy, video, …) counts. Used and total graphics memory appear next to it if the card has
+its own memory. Several cards get a line each; hover over a line for the name of the hardware. Needs Windows 10, version 1709 or
+later. The CPU value is the share of time the processor was busy; Task Manager also takes the clock speed into account and can
+therefore show a different number.
+
+Like every widget it pauses in [gaming mode](#gaming-mode) and starts a new history afterwards. To watch the load while a game
+runs, e.g. on a second monitor, switch off both `hidePaddocks` and `pauseWidgets` there.
+
+**Deutsch:** Zeigt, wie stark Prozessor, Arbeitsspeicher und Grafikkarte dieses PCs ausgelastet sind, mit Balken und Verlaufslinie.
+Mit `showCpu`, `showRam` und `showGpu` lässt sich jeder Wert abschalten – wer je ein eigenes Paddock möchte, legt das Widget
+mehrmals an und lässt jeweils nur einen Wert eingeschaltet. Funktioniert mit Grafikkarten aller Hersteller; der belegte
+Grafikspeicher erscheint nur bei Karten mit eigenem Speicher. Im Spielmodus pausiert das Widget; wer die Werte
+auch beim Spielen sehen will, schaltet dort `hidePaddocks` und `pauseWidgets` aus.
 
 ---
 
@@ -212,7 +254,7 @@ Pi-hole v6 (`/api/stats/summary`):
 ```
 
 The v6 API requires a session when a web password is set. Sessions expire, which a static header cannot handle; either
-allow unauthenticated read access from your LAN, or wait for the planned [script](#script) widget, which can log in.
+allow unauthenticated read access from your LAN, or use the [script](#script) widget with a script that logs in.
 
 Pi-hole v5 (`/admin/api.php`):
 
@@ -264,9 +306,11 @@ Zertifikat wird beim ersten Abruf gemerkt.
 
 ## script
 
-> **Status: planned.** The output parser exists (`Paddock.Core/Widgets/StatusRows.cs`), the widget UI is not built yet.
-
 Runs a command periodically and shows what it prints. Anything you can script, you can put on the desktop.
+
+Right-click the title → *Edit widget …* → *Choose script …* fills in the right command for `.ps1`, `.py`, `.js`, `.bat` and
+`.cmd` files; *Try it now* runs it and shows its output. A new widget runs nothing until you have chosen something. Click the
+status line at the bottom of the widget to run the script at once.
 
 ```json
 {
@@ -279,10 +323,10 @@ Runs a command periodically and shows what it prints. Anything you can script, y
 
 | Setting | Description |
 |---|---|
-| `command` | Executable, e.g. `powershell`, `pwsh`, `python`, or a full path. |
-| `arguments` | Command-line arguments. |
-| `intervalSeconds` | Seconds between runs. |
-| `timeoutSeconds` | The process is stopped if it runs longer. |
+| `command` | Executable, e.g. `powershell`, `pwsh`, `python`, or a full path. Environment variables are replaced here and in `arguments`. |
+| `arguments` | Command-line arguments. Stored as plain text: don't put passwords or tokens here. |
+| `intervalSeconds` | Seconds between runs, at least 5. A run that takes longer is never started twice. |
+| `timeoutSeconds` | The process and everything it started is stopped if it runs longer (1 to 600). |
 
 The script runs hidden, with your user rights, and must print **JSON to stdout** in one of two forms:
 
@@ -295,7 +339,8 @@ The script runs hidden, with your user rights, and must print **JSON to stdout**
 | `label` | Name of the line. |
 | `value` | Value text. |
 | `state` | Optional. Green: `ok`, `up`, `good`, `green`. Yellow: `warn`, `warning`, `slow`, `yellow`. Red: `crit`, `critical`, `error`, `down`, `red`. Case-insensitive; anything else = no colour. |
-| `detail` | Small secondary text. Optional. |
+| `detail` | Tooltip of the line. Optional. |
+| `progress` | Optional, 0 to 1: shows a bar below the line. |
 
 or free text:
 
@@ -304,10 +349,9 @@ or free text:
 ```
 
 Output that is not valid JSON (or JSON in neither form) is shown as **plain text** (up to 2000 characters), so a broken
-script is visible instead of silently showing nothing. Empty output shows *(keine Ausgabe)*. Write diagnostics to stderr
-if you do not want them on the desktop.
-
-The default `arguments` of a new script widget are `-NoProfile -ExecutionPolicy Bypass -File "C:\scripts\status.ps1"`.
+script is visible instead of silently showing nothing. If the script ends with an exit code other than 0, the widget shows the code
+and the first line of stderr next to the last values. Output is read as UTF-8, or else in the code page of the console.
+Save a `.ps1` with umlauts as *UTF-8 with BOM*; Windows PowerShell misreads it otherwise.
 
 ### PowerShell example
 
@@ -366,7 +410,32 @@ print(json.dumps({"items": items}))
 **Deutsch:** Führt in einem Intervall ein eigenes Programm/Skript aus (PowerShell, Python, …) und zeigt dessen Ausgabe.
 Das Skript schreibt JSON nach stdout: entweder `{"items":[{"label":…,"value":…,"state":"ok|warn|crit","detail":…}]}`
 (auch `up`/`down`/`warning`/`error`/`green`/`yellow`/`red`) oder `{"text":"freier Text"}`. Andere Ausgaben werden als
-Klartext angezeigt, damit Fehler sichtbar sind. Läuft es länger als `timeoutSeconds`, wird es beendet.
+Klartext angezeigt, damit Fehler sichtbar sind. Läuft es länger als `timeoutSeconds`, wird es beendet. Am einfachsten über
+*Widget bearbeiten …* → *Skript auswählen …*; *Jetzt ausprobieren* zeigt die Ausgabe. Zugangsdaten gehören nicht in die Argumente.
+
+---
+
+## media
+
+What is playing on this PC, with cover, title, artist, a time bar and buttons for previous, play/pause and next. It works with
+every player that reports to Windows – Spotify, browsers, the Windows media player and many others; the same ones
+that appear in the volume flyout. No sign-in and no network access.
+
+```json
+{ "showCover": true, "showProgress": true }
+```
+
+| Setting | Description |
+|---|---|
+| `showCover` | Show the cover, if the player provides one. |
+| `showProgress` | Show the time bar. Live streams have none. |
+
+If several players are open, the widget follows the one Windows considers current. Click the player's name (*Spotify ›*) to
+switch to the next one. Buttons the player does not support are greyed out. Needs Windows 10, version 1809 or later.
+
+**Deutsch:** Zeigt, was gerade läuft (Spotify, Browser, Medienwiedergabe, …), mit Cover, Zeitleiste und Knöpfen für Zurück,
+Wiedergabe/Pause und Weiter. Bei mehreren Playern wechselt ein Klick auf den Namen des Players zum nächsten. Keine
+Anmeldung, kein Netzwerkzugriff.
 
 ---
 

@@ -23,6 +23,7 @@ namespace Paddock.App;
 
 /// <param name="DesktopOverride">Test aid: use this folder instead of the user's and public desktop.</param>
 /// <param name="DownloadsOverride">Test aid: use this folder for {Downloads}.</param>
+/// <param name="OwnDataFolder">--config or portable: not the user's regular Paddock.</param>
 /// <param name="WaitForDesktop">Started at logon, possibly before Explorer has created the desktop: wait for it.</param>
 public sealed record StartupOptions(
     string ConfigDirectory,
@@ -32,7 +33,8 @@ public sealed record StartupOptions(
     string? DesktopOverride = null,
     string? DownloadsOverride = null,
     bool WaitForDesktop = false,
-    UiLanguage? Language = null);
+    UiLanguage? Language = null,
+    bool OwnDataFolder = false);
 
 /// <summary>Owns configuration, desktop integration and all paddock windows.</summary>
 internal sealed partial class AppController : IPaddockHost, IDisposable
@@ -48,6 +50,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
     private readonly DispatcherTimer _saveTimer, _displayTimer, _cleanupTimer, _configReloadTimer;
 
     private AppConfig _config = new();
+    private bool _maySave; // only what was loaded: never the empty config above, never over a newer version's file
     private List<MonitorInfo> _monitors = [];
     private string _signature = "";
     private MessageWindow? _messages;
@@ -101,6 +104,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
         SystemTheme.Changed += () => _dispatcher.BeginInvoke(() => ApplyTheme());
         var firstRun = !File.Exists(_store.ConfigPath);
         _config = _store.Load(out var warning);
+        _maySave = true;
         ApplyLanguage();
         startup.Mark(L.T("Konfiguration", "configuration"));
         Log.Info(L.T($"Paddock {typeof(AppController).Assembly.GetName().Version} gestartet, Konfiguration: {_store.ConfigPath}",
@@ -129,6 +133,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
 
         _monitors = MonitorService.GetMonitors();
         _theme = ResolveTheme();
+        ApplyWindowOrderLog();
         BuildWindows(startup);
         if (warning is not null) Log.Warn(warning);
         // Logged once the dispatcher is idle, i.e. after the first frame with names and (cached) icons.
@@ -158,15 +163,17 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
         ScheduleCleanup();
         ScheduleUpdateCheck();
         StartControlServer();
-        Task.Run(Autostart.MigrateRunEntry);
+        Task.Run(() => Autostart.UpdateEntries(_options.OwnDataFolder));
 
         if (warning is not null) _tray?.Notify("Paddock", warning, System.Windows.Forms.ToolTipIcon.Warning);
         else if (firstRun) OfferImportOnFirstRun();
+        _dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, OfferIntactBroken); // the paddocks are visible by then
     }
 
     public void Dispose()
     {
         SaveNow();
+        WindowOrderLog.SetEnabled(false);
         StopProfileAndGamingWatch();
         foreach (var t in new[] { _saveTimer, _displayTimer, _cleanupTimer, _configReloadTimer }) t.Stop();
         _configWatcher?.Dispose();
@@ -232,6 +239,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
         startup?.Mark(L.T("Elemente zuordnen", "assign items"));
         ApplyVisibility();
         startup?.Mark(L.T("Einblenden", "show"));
+        LogWindowSetup("windows built");
     }
 
     /// <param name="show">False: only position it (and its monitor scale, needed for icon sizes); ApplyVisibility shows it.</param>
@@ -484,7 +492,17 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
         foreach (var (id, w) in _windows)
             if (rects.TryGetValue(id, out var r)) w.PlaceAt(r);
         RefreshItems();
+        LogWindowSetup("display change");
     }
+
+    private void ApplyWindowOrderLog()
+    {
+        if (WindowOrderLog.Enabled == _config.Settings.LogWindowOrder) return;
+        WindowOrderLog.SetEnabled(_config.Settings.LogWindowOrder);
+        LogWindowSetup("start");
+    }
+
+    private void LogWindowSetup(string cause) => WindowOrderLog.Setup(cause, _config.Settings.AttachMode.ToString(), DesktopHostWindow, _monitors);
 
     // --- IPaddockHost ----------------------------------------------------------------------------------------
 
@@ -914,10 +932,22 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
 
     private void SaveSoon() => Restart(_saveTimer);
 
+    /// <summary>config.json was written by a newer Paddock: this one has to end.</summary>
+    public event Action<NewerConfigException>? NewerConfigFound;
+
+    private void StopForNewerConfig(NewerConfigException ex)
+    {
+        _maySave = false;
+        _saveTimer.Stop();
+        NewerConfigFound?.Invoke(ex);
+    }
+
     private void SaveNow()
     {
         _saveTimer.Stop();
+        if (!_maySave) return;
         try { _store.Save(_config); }
+        catch (NewerConfigException ex) { StopForNewerConfig(ex); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error(L.T("Konfiguration konnte nicht gespeichert werden", "Could not save the configuration"), ex);
@@ -940,6 +970,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
     /// <summary>Picks up hand edits of config.json (e.g. new rules) without restarting.</summary>
     private void ReloadConfigFromDisk()
     {
+        if (!_maySave) return; // about to end
         string text;
         try { text = File.ReadAllText(_store.ConfigPath); }
         catch (IOException) { Restart(_configReloadTimer); return; } // editor still writing
@@ -955,6 +986,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
             Log.Info(L.T("Konfiguration von Hand geändert und neu geladen.", "Configuration was edited by hand and reloaded."));
             _tray?.Notify("Paddock", L.T("Konfiguration neu geladen.", "Configuration reloaded."));
         }
+        catch (NewerConfigException ex) { StopForNewerConfig(ex); }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException or NotSupportedException)
         {
             Log.Warn(L.T($"config.json ungültig: {ex.Message}", $"config.json is invalid: {ex.Message}"));
@@ -971,6 +1003,7 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
     {
         ApplyLanguage();
         ApplyIconHiding();
+        ApplyWindowOrderLog();
         _theme = ResolveTheme();
         BuildWindows();
         if (IsRenderTest) return; // no global hotkeys/tray/cleanup next to a real instance
@@ -1015,16 +1048,47 @@ internal sealed partial class AppController : IPaddockHost, IDisposable
             InitialDirectory = _store.BackupDirectory,
             Filter = L.T("Paddock-Konfiguration (*.json)|*.json", "Paddock configuration (*.json)|*.json"),
         };
-        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) RestoreBackup(dialog.FileName);
+    }
+
+    /// <summary>
+    /// Up to 0.8.0, an older Paddock mistook the config.json of a newer one for damaged, set it aside and went on with an older
+    /// backup. Nothing is restored without asking. Either way the file ends up among the snapshots and is offered only once.
+    /// </summary>
+    private void OfferIntactBroken()
+    {
         try
         {
-            var restored = ConfigStore.Parse(File.ReadAllText(dialog.FileName));
+            if (_store.ListIntactBroken() is not { Count: > 0 } found) return;
+            var paddocks = ConfigStore.Parse(File.ReadAllText(found[0].Path)).Paddocks.Count;
+            var restore = MessageBox.Show(L.T(
+                    $"Eine ältere Paddock-Version hat Einstellungen als beschädigt beiseitegelegt, obwohl sie in Ordnung sind:\n\nStand vom {found[0].Timestamp:g} mit {paddocks} Paddocks (jetzt: {_config.Paddocks.Count}).\n\nDiesen Stand wiederherstellen? Der jetzige wird vorher gesichert. Mit \"Nein\" bleibt alles, wie es ist; der Stand liegt dann unter Sicherung → Backup wiederherstellen.",
+                    $"An older version of Paddock set settings aside as damaged although they are fine:\n\nSaved on {found[0].Timestamp:g} with {paddocks} paddocks (now: {_config.Paddocks.Count}).\n\nRestore them? The current settings are backed up first. With \"No\" everything stays as it is; you will find them under Backup → Restore backup."),
+                "Paddock", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            var snapshots = found.Select(_store.KeepAsSnapshot).ToList();
+            Log.Info(L.T($"{snapshots.Count} zu Unrecht als beschädigt beiseitegelegte Konfiguration(en) als Snapshot aufgehoben, wiederhergestellt: {(restore ? "ja" : "nein")}.",
+                $"Kept {snapshots.Count} configuration(s) wrongly set aside as damaged as snapshots, restored: {(restore ? "yes" : "no")}."));
+            if (restore) RestoreBackup(snapshots[0]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn(L.T($"Beiseitegelegte Konfiguration nicht nutzbar: {ex.Message}", $"Cannot use the configuration set aside: {ex.Message}"));
+        }
+    }
+
+    private void RestoreBackup(string path)
+    {
+        try
+        {
+            var restored = ConfigStore.Parse(File.ReadAllText(path));
+            SaveNow(); // changes of the last second belong into the backup, too
+            if (!_maySave) return;
             _config = restored;
             _store.Save(_config); // current state goes into the backups first
             ApplyAllSettings();
             _tray?.Notify("Paddock", L.T("Backup wiederhergestellt.", "Backup restored."));
         }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException or IOException)
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException or NotSupportedException or NewerConfigException or IOException)
         {
             MessageBox.Show(L.T($"Backup konnte nicht geladen werden:\n{ex.Message}", $"The backup could not be loaded:\n{ex.Message}"), "Paddock", MessageBoxButton.OK, MessageBoxImage.Error);
         }

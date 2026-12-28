@@ -482,24 +482,6 @@ public class DataWidgetTests
     [Fact]
     public void LabelFor_UsesLastNames() =>
         Assert.Equal("memory used", Widgets.DataWidget.LabelFor("$.data.memory.used"));
-
-    [Fact]
-    public void ScriptOutput_Items()
-    {
-        var (rows, text) = Widgets.ScriptOutput.Parse("""{"items":[{"label":"Backup","value":"OK","state":"ok","detail":"vor 2 h"},{"label":"Disk","value":91,"state":"crit"}]}""");
-        Assert.Null(text);
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(Widgets.StatusLevel.Ok, rows[0].Level);
-        Assert.Equal("91", rows[1].Value);
-        Assert.Equal(Widgets.StatusLevel.Critical, rows[1].Level);
-    }
-
-    [Fact]
-    public void ScriptOutput_TextAndGarbage()
-    {
-        Assert.Equal("Hallo", Widgets.ScriptOutput.Parse("""{"text":"Hallo"}""").Text);
-        Assert.Equal("kein json", Widgets.ScriptOutput.Parse("kein json\n").Text);
-    }
 }
 
 public class NetworkSafetyTests
@@ -996,7 +978,7 @@ public class ConfigStoreTests : IDisposable
     [Fact]
     public void NewerSchema_IsRejected_NotSilentlyDowngraded()
     {
-        Assert.Throws<InvalidDataException>(() => ConfigStore.Parse("""{ "schemaVersion": 99 }"""));
+        Assert.Throws<NewerConfigException>(() => ConfigStore.Parse("""{ "schemaVersion": 99 }"""));
     }
 }
 

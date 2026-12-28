@@ -164,7 +164,7 @@ public sealed class PluginTests : IDisposable
         while (!File.Exists(Path.Combine(root!.FullName, "Paddock.slnx"))) root = root.Parent;
         var manifests = Directory.GetFiles(Path.Combine(root.FullName, "plugins"), "plugin.json", SearchOption.AllDirectories)
             .Where(f => Path.GetRelativePath(root.FullName, f).Split(Path.DirectorySeparatorChar).Length == 3).ToList();
-        Assert.Equal(6, manifests.Count);
+        Assert.Equal(9, manifests.Count);
         var api = typeof(IWidgetPlugin).Assembly.GetName().Version!;
         foreach (var file in manifests)
         {

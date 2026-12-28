@@ -1,0 +1,15 @@
+{
+  "id": "system-usage",
+  "name": "System usage",
+  "description": "How busy the processor, memory and graphics card of this PC are.",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.SystemUsage.dll",
+  "translations": {
+    "de": {
+      "name": "Systemauslastung",
+      "description": "Wie stark Prozessor, Arbeitsspeicher und Grafikkarte dieses PCs ausgelastet sind."
+    }
+  }
+}

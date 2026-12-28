@@ -235,7 +235,11 @@ internal sealed class SettingsWindow : Window
             Section(L.T("Dateien", "Files")),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { config, folder } },
             Hint(L.T("Für Regeln, Profile mit Zeitplan und alles, was es hier (noch) nicht gibt. Änderungen an der Datei übernimmt Paddock sofort.",
-                "For rules, profiles with a schedule and everything that is not (yet) available here. Paddock applies changes to the file immediately.")));
+                "For rules, profiles with a schedule and everything that is not (yet) available here. Paddock applies changes to the file immediately.")),
+            Section(L.T("Fehlersuche", "Troubleshooting")),
+            Check(L.T("Fensterreihenfolge protokollieren", "Log the window order"), () => _s.LogWindowOrder, v => _s.LogWindowOrder = v,
+                L.T("Falls Paddocks vor offenen Fenstern liegen: einschalten, Fehler abwarten, dann paddock.log aus dem Datenordner melden. Enthält Fensterklassen, aber keine Fenstertitel.",
+                    "If paddocks appear in front of open windows: switch on, wait for it to happen, then report paddock.log from the data folder. Contains window classes, but no window titles.")));
     }
 
     // --- building blocks ---------------------------------------------------------------------------------------

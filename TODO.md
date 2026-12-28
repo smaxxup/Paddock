@@ -25,4 +25,10 @@
 - [x] Bambu Lab printer (LAN MQTT) – tested against a local test broker, not a real printer yet
 - [x] Home Assistant (WebSocket, live, toggle/press) – tested against a fake Home Assistant, not a real instance yet
 - [x] Data widget (JSON API) with value picker, templates and certificate pinning
-- [ ] Script widget – core logic exists, UI missing
+- [x] Script (own PowerShell/Python/… scripts)
+- [x] System usage (CPU, RAM, GPU) – tested with one NVIDIA card, not yet with AMD, Intel or several cards
+- [x] Media control – tested against a silent test player, not yet with Spotify and browsers
+- [ ] Shelf widget – park files from several folders, then drag them all out together
+  - Stores only paths; never moves, copies or deletes a file itself. Missing files are greyed out.
+  - Remove single entries, clear all, optionally clear after dragging out.
+  - Check first: `PaddockWindow` refuses drops on widgets, so the view must accept and handle them itself.

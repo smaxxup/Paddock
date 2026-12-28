@@ -1,0 +1,15 @@
+{
+  "id": "script",
+  "name": "Script",
+  "description": "Output of your own script or program (PowerShell, Python, …).",
+  "version": "1.0.0",
+  "api": "1.1",
+  "author": "Paddock",
+  "assembly": "Paddock.Widgets.Script.dll",
+  "translations": {
+    "de": {
+      "name": "Skript",
+      "description": "Ausgabe eines eigenen Skripts oder Programms (PowerShell, Python, …)."
+    }
+  }
+}
